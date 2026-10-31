@@ -1,3 +1,4 @@
+import { internalFieldList, repairWedgeCoordinates } from '../run/caseLint.js'
 /** Deterministic diagnosis uses real field/solver context; uncertain physics needs input. */
 export interface FileFix {
   file: string
@@ -13,6 +14,15 @@ export interface DiagnosisResult {
   fix: FileFix[]
   assumptions?: string[]
 }
+/** Default value setFields already applies to a field, from either dictionary spelling. */
+function setFieldsDefault(setFieldsDict: string | undefined, field: string): string | undefined {
+  if (!setFieldsDict) return undefined
+  const block = /\b(?:default|defaultFieldValues)\s*\(([\s\S]*?)\)\s*;/.exec(setFieldsDict)
+  if (!block) return undefined
+  const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`vol(?:Scalar|Vector)FieldValue\\s+${escaped}\\s+(\\S+?)\\s*(?:;|$|\\n)`, 'm').exec(block[1]!)?.[1]
+}
+
 export function diagnose(log: string, files: Record<string, string> = {}): DiagnosisResult | null {
   const solution = files['system/fvSolution']
   const control = files['system/controlDict']
@@ -27,6 +37,46 @@ export function diagnose(log: string, files: Record<string, string> = {}): Diagn
     return { errorClass: 'missing-phaseproperties',
       description: 'The VoF phaseProperties dictionary is absent. Supply the intended phase names and surface tension; these physical inputs cannot be inferred from a startup error.',
       fix: [], assumptions: ['No water/air pairing or surface tension has been assumed.'] }
+  }
+  // A nonuniform list header is authoritative: OpenFOAM reads exactly N entries
+  // and then demands the closing bracket. The only safe repair is the uniform
+  // value setFields already applies, which is what the dict is there for.
+  if (/Expected a '\)' or a '\}' while reading List/.test(log)) {
+    const field = /file:\s*[^\n]*?\/(?:0|[\d.]+)\/([\w.]+)\s+at line/.exec(log)?.[1]
+    const fieldFile = field ? `0/${field}` : undefined
+    const content = fieldFile ? files[fieldFile] : undefined
+    const list = content ? internalFieldList(content) : null
+    let fix: FileFix[] = []
+    let detail = ''
+    if (content && list && fieldFile) {
+      detail = ` The list declares ${list.declared} values and writes ${list.actual}.`
+      const value = setFieldsDefault(files['system/setFieldsDict'], field!)
+      if (value !== undefined) {
+        fix = [{ file: fieldFile, description: `Initialise ${field} with the uniform default setFields applies, instead of a hand-written list`,
+          oldValue: content.slice(list.start, list.end),
+          newValue: `internalField${list.spacing}uniform ${value};`, expectedContent: content }]
+      }
+    }
+    return { errorClass: 'field-list-length-mismatch',
+      description: `A nonuniform initial field list does not hold the number of values its header declares, so OpenFOAM stops at the surplus.${detail}${fix.length ? '' : ' No setFields default is available for this field, so the intended initial values must be supplied.'}`,
+      fix }
+  }
+  // checkMesh fails a wedge mesh outright when the wedge faces are not planar.
+  // Six-decimal coordinates are enough to break it, because the small z
+  // component then carries only four significant digits.
+  // Only the '***' planarity error, never the softer "may not be sufficiently
+  // planar" warning, which a mesh that passes checkMesh can also print.
+  if (/Wedge patch\s+\S+\s+not planar/.test(log)) {
+    const dict = files['system/blockMeshDict']
+    const repaired = dict ? repairWedgeCoordinates(dict) : null
+    return { errorClass: 'wedge-not-planar',
+      description: repaired
+        ? 'Wedge coordinates are rounded off the wedge plane. The proposed rewrite puts every point back on the exact plane at full precision, keeping each authored radius and x.'
+        : 'A wedge patch is not planar, but the blockMeshDict coordinates do not show a recoverable wedge angle. The intended wedge geometry must be supplied.',
+      fix: repaired && dict ? [{ file: 'system/blockMeshDict',
+        description: 'Rewrite the wedge vertices and arc points on to the exact wedge plane at 12 significant digits',
+        oldValue: dict, newValue: repaired, expectedContent: dict }] : [],
+      assumptions: ['Each point keeps its authored radius; only the wedge plane is corrected.'] }
   }
   const bad = /Unknown patchField type\s+"?([\w]+)"?/.exec(log)
   if (bad) {

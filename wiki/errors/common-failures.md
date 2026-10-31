@@ -225,3 +225,68 @@ For the current cavity path, stay close to the known-good fixture unless there i
 a clear reason to deviate.
 
 **File to fix:** `system/fvSolution`
+
+---
+
+## 10. Hand-Written `nonuniform List` Length Mismatch
+
+**Symptoms in `setFields` or `foamRun` log:**
+```
+--> FOAM FATAL IO ERROR:
+Expected a ')' or a '}' while reading List, found on line 44 the 32-bit integer 0
+file: //cavity/0/alpha.water at line 44.
+```
+
+**Root cause:**
+A field file initialised `internalField` as `nonuniform List<scalar> N (...)` with
+a body holding some number of values other than `N`. The header is authoritative:
+OpenFOAM reads exactly `N` entries and then requires the closing bracket, so the
+first surplus value is a fatal parse error. Writing one cell value per cell by
+hand is where this comes from — the dam break case declared 1024 values for a
+1024-cell mesh but wrote 33 rows of 32, which is 1056.
+
+**Fix:**
+Do not write per-cell lists by hand. Set `internalField uniform <value>;` and let
+`setFields` place the non-uniform region from `system/setFieldsDict`, which is
+what that dictionary exists for. `core/run/caseLint.ts` catches a length
+mismatch statically, before any container starts, and `diagnose` in
+`core/agent/ErrorRecovery.ts` repairs it to the `setFields` default
+(`field-list-length-mismatch`).
+
+**Files to fix:** the affected `0/` field file
+
+---
+
+## 11. Non-Planar Wedge Patch in an Axisymmetric Mesh
+
+**Symptoms in `checkMesh` log:**
+```
+    Wedge back with angle 2.50001 degrees
+ ***Wedge patch back not planar. Point (0.49893 0.0326705 -0.00142634) is not
+    in patch plane by 9.02672e-08 metre.
+Failed 1 mesh checks.
+```
+`checkMesh` exits 1, so the run stops before the solver.
+
+**Root cause:**
+Wedge coordinates written to six decimal places. For a 5 degree wedge the small
+`z` component is about `0.0436 * r`, so six decimals leave it with only four
+significant digits. The implied half-angle then varies from point to point by
+about 1e-5 degrees, and arcs interpolated through those points leave the wedge
+plane by around 1e-7 m — enough to fail the planarity check outright.
+
+**Fix:**
+Derive wedge points from the radius and write them at 12 significant digits:
+
+```text
+y = r * cos(theta/2)
+z = -/+ r * sin(theta/2)
+```
+
+Apply the same precision to `arc` interpolation points, and put axis points
+exactly on the axis (`y` and `z` both `0`). `core/run/caseLint.ts` reports every
+off-plane point with its exact replacement and `repairWedgeCoordinates` rewrites
+them in place, keeping each authored radius; `diagnose` offers that rewrite as
+`wedge-not-planar`.
+
+**File to fix:** `system/blockMeshDict`

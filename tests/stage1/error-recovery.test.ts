@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { diagnose } from '../../core/agent/ErrorRecovery.js'
+import { checkWedgePlanarity } from '../../core/run/caseLint.js'
 
 // ── Sample log snippets ────────────────────────────────────────────────────
 
@@ -105,5 +106,64 @@ describe('ErrorRecovery.diagnose', () => {
   it('returns null for unknown error log', () => {
     const result = diagnose(UNKNOWN_ERROR_LOG)
     expect(result).toBeNull()
+  })
+})
+
+// ── Dam break and axisymmetric regressions (2026-10-31 demo failures) ──────
+
+const LIST_LENGTH_LOG = `
+Reading "setFieldsDict"
+Setting field default values
+    Setting internal values of volScalarField alpha.water
+--> FOAM FATAL IO ERROR:
+Expected a ')' or a '}' while reading List, found on line 44 the 32-bit integer 0
+file: //cavity/0/alpha.water at line 44.
+FOAM exiting
+`
+
+const WEDGE_PLANAR_LOG = `
+    Wedge back with angle 2.50001 degrees
+ ***Wedge patch back not planar. Point (0.49893 0.0326705 -0.00142634) is not in patch plane by 9.02672e-08 metre.
+Failed 1 mesh checks.
+`
+
+const alphaWater = (rows: number) =>
+  `internalField   nonuniform List<scalar> 1024\n(\n${Array.from({ length: rows }, () => '0 '.repeat(32).trim()).join('\n')}\n);\n` +
+  'boundaryField\n{\n    atmosphere\n    {\n        type            inletOutlet;\n    }\n}\n'
+
+const setFieldsDict = 'default\n(\n    volScalarFieldValue alpha.water 0\n);\n' +
+  'zones\n(\n    boxToCell\n    {\n        box (0 0 -1) (0.146 0.292 1);\n    }\n);\n'
+
+describe('over-long initial field list', () => {
+  it('replaces the hand written list with the default that setFields already applies', () => {
+    const result = diagnose(LIST_LENGTH_LOG, { '0/alpha.water': alphaWater(33), 'system/setFieldsDict': setFieldsDict })
+    expect(result).not.toBeNull()
+    expect(result!.errorClass).toBe('field-list-length-mismatch')
+    expect(result!.fix).toHaveLength(1)
+    expect(result!.fix[0]!.file).toBe('0/alpha.water')
+    expect(result!.fix[0]!.newValue).toBe('internalField   uniform 0;')
+    expect(result!.fix[0]!.oldValue).toContain('nonuniform List<scalar> 1024')
+  })
+
+  it('proposes no edit when setFieldsDict declares no default for that field', () => {
+    const result = diagnose(LIST_LENGTH_LOG, { '0/alpha.water': alphaWater(33) })
+    expect(result).not.toBeNull()
+    expect(result!.errorClass).toBe('field-list-length-mismatch')
+    expect(result!.fix).toEqual([])
+  })
+})
+
+describe('non planar wedge patch', () => {
+  it('rewrites the wedge coordinates on to the exact wedge plane', () => {
+    const dict = `vertices\n(\n    (0.5 0 0)\n    (0 0.499524 -0.021810)\n    (0 0.499524 0.021810)\n);\n\n` +
+      `boundary\n(\n    front\n    {\n        type wedge;\n        faces ((0 1 2 0));\n    }\n);\n`
+    const result = diagnose(WEDGE_PLANAR_LOG, { 'system/blockMeshDict': dict })
+    expect(result).not.toBeNull()
+    expect(result!.errorClass).toBe('wedge-not-planar')
+    expect(result!.fix).toHaveLength(1)
+    expect(result!.fix[0]!.file).toBe('system/blockMeshDict')
+    // The authored radius is not recoverable from six-decimal input; the plane is.
+    expect(checkWedgePlanarity(result!.fix[0]!.newValue)).toEqual([])
+    expect(checkWedgePlanarity(dict).length).toBeGreaterThan(0)
   })
 })

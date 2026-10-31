@@ -8,6 +8,68 @@
 
 ---
 
+## Demo-day failures from the professor review — 2026-10-31
+
+Two cases failed in front of the review group. Both root causes were found, reproduced
+and fixed; neither was a physics or solver-selection problem.
+
+- `done` · `Dam break case` (project `2c80eae6`) failed at `setFields` with
+  `Expected a ')' or a '}' while reading List ... 0/alpha.water at line 44`. The generated
+  `0/alpha.water` declared `nonuniform List<scalar> 1024` and then wrote 33 rows of 32
+  values, which is 1056. The header length is authoritative, so OpenFOAM stopped at the
+  surplus. The hand-written list was also redundant: `system/setFieldsDict` already sets
+  the same field. Not a duplicate default value, which is how the meeting notes recorded it.
+- `done` · Axisymmetric sphere wedge (project `38a42f19`) failed at `checkMesh` with
+  `Wedge patch back not planar ... by 9.02672e-08 metre` and `Failed 1 mesh checks`
+  (exit 1). Every wedge coordinate was written to six decimal places, which leaves the
+  small `z` component with four significant digits; the implied half-angle drifted to
+  2.50001 degrees and arc points left the plane by 7e-8 to 9e-7 m.
+- `done` · Added `core/run/caseLint.ts`: static checks for nonuniform list length and
+  wedge planarity, wired into `inspectCaseReadiness`, so both defects are caught before
+  a container starts. 14 new unit tests, written before the implementation.
+- `done` · Added two deterministic recovery rules to `core/agent/ErrorRecovery.ts`
+  (`field-list-length-mismatch`, `wedge-not-planar`). Applied to the two real failing
+  projects, both then pass in Docker: wedge `Mesh OK` with the angle exactly 2.5 degrees,
+  dam break `blockMesh`/`checkMesh`/`setFields`/`foamRun` all exit 0 and advance to 0.05 s.
+- `done` · Prevention: generator prompt now forbids hand-counted `nonuniform List` initial
+  fields and requires 12-significant-digit wedge coordinates derived from the radius.
+  `wiki/errors/common-failures.md` gained sections 10 and 11.
+- `done` · Third failure, found while auditing the project directory: `Dam break case`
+  (project `b96e20b7`) never reached a run at all. It is `validation-failed` because the
+  generator never wrote `constant/phaseProperties`, although its own summary described
+  surface tension of 0.07 N/m. `inspectCaseReadiness` caught it, so nothing bad ran, but
+  the user saw a confident summary followed by a failure. The generator prompt now
+  requires listing the case directory to confirm every solver-required file exists before
+  calling `finish`, and requires naming the missing file instead of claiming success.
+- `pending` · Stronger guard for the same class of defect: `finish` in `core/agent/tools.ts`
+  does not consult `inspectCaseReadiness`, and `stopWhen: hasToolCall('finish')` ends the
+  loop whatever the tool returns, so the prompt rule is advisory only. Making the loop
+  refuse one finish on a case the gate would reject needs an AgentLoop change.
+- `pending` · Define the 5-10 fixed class test cases the professor asked for and run the
+  whole set, so these two are not the only non-tutorial cases with evidence.
+- `pending` · Multi-user concurrency is still untested; one simulation runs at a time.
+- `pending` · FOSSEE introduction (Chandan Bose) via the professor's email offer.
+- `pending` · Shared lab instance hosting, and whether CDAC academic compute covers it.
+
+## Password-gated demo sharing — 2026-10-29
+
+- `done` · Basic-auth gate in front of the local server (`demo/publicProxy.ts`, `demo/startPublicProxy.ts`, `scripts/share-demo.sh`), 4 unit tests, host/origin rewrite verified end to end against the real server. App guards unchanged.
+- `done` · Named tunnel `ofs-demo` created, `ofs.pkrunal.com` CNAMEd to it, `~/.cloudflared/config.yml` written; live HTTPS pass verified (gate rejects, app/API/VTK/bundles all 200 via Cloudflare), then taken offline (530).
+- `done` · SPA confirmed booting in a browser over the tunnel.
+- `done` · Onboarding flagged `AI provider configured` as failing: the standalone `claude` CLI reported `loggedIn: false`, and generation then failed the version gate in `core/agent/claude-runner.ts` (2.1.201 against a required 2.1.248+ inside the 2.1 series). Owner signed the CLI in and installed 2.1.308. All four health checks now pass, provider `claude-cli`, model `sonnet` (the CLI resolves that alias to the current Sonnet; an exact `claude-sonnet-5-5` pin exists only on the key-based `anthropic` provider).
+- `pending` · Retry a generation and a solver run from the remote browser; neither has been exercised through the tunnel yet.
+- `done` · Created and solved `Lid-driven cavity (measured run)` (project `39b75736`, run `328469c1`, all commands exit 0, 303 VTK files). `solved-cavity` reference project kept alongside it as the instant-load fallback.
+- `pending` · Decide whether Cloudflare Access email OTP goes in front of the password gate.
+
+## Dependency onboarding audit correction — 2026-10-08
+
+- `in-progress` · Expand the incomplete prepared-machine audit to Docker installation/startup, OpenFOAM image acquisition, cancellation/failure/retry and CLI installation/authentication. Clearly separate controlled missing-dependency captures from real machine/install evidence.
+
+## Current onboarding audit — 2026-10-08
+
+- `done` · Captured current first-launch, setup, provider choice, validation, inspect mode, starter, parameters and reference results in disposable data. Report: [ONBOARDING_AUDIT_2026-10-08.md](ONBOARDING_AUDIT_2026-10-08.md).
+- `pending` · O01–O08: separate local-run/AI readiness; fix dropdown Escape; clarify selected-provider setup; announce/focus validation errors; expose only the top modal; simplify first parameter review and duplicate home actions; guard Settings loading. No product changes in this audit.
+
 ## Pull request and merge — 2026-10-08
 
 - `done` · Prepared the completed launch fixes and CLI/setup follow-up for the user-authorized pull request and merge. Automatic PR checks verify units/types/builds/assets; full ordered simulation validation remains mandatory for release candidates. GitHub records the final PR checks, commit and merge status.

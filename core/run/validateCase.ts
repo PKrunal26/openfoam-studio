@@ -6,6 +6,7 @@ import { meshCheckPassed, runDockerCommand } from '../docker/CommandRunner.js'
 import { assertCaseExecutionPolicy } from './casePolicy.js'
 import { hasFatalSolverLog } from './logSafety.js'
 import { validateWrittenFields, type FieldValidation } from '../postprocess/fieldValidation.js'
+import { lintCaseInputs } from './caseLint.js'
 
 export interface CaseReadiness { ok: boolean; solver: string; missing: string[]; errors: string[] }
 
@@ -40,6 +41,8 @@ export function inspectCaseReadiness(caseDir: string): CaseReadiness {
   const missing = required.filter(relative => {
     try { return !fs.statSync(path.join(caseDir, relative)).isFile() } catch { return true }
   })
+  // Static defects that cost a container run to discover otherwise.
+  for (const issue of lintCaseInputs(caseDir)) errors.push(`${issue.file} ${issue.message}`)
   return { ok: missing.length === 0 && errors.length === 0, solver, missing, errors }
 }
 

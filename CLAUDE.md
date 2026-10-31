@@ -11,7 +11,7 @@ renderer/               Vite + React + TS frontend (Tailwind v4, shadcn/ui, Zust
 demo/server.ts          HTTP server on port 3456 — REST API + SSE streaming, serves renderer/dist/
 demo/electron-main.cjs  Electron entry point — spawns server.ts as child process
 demo/projects/<id>/     Persistence: meta.json + case/ + runs.jsonl + commands.jsonl + runs/<runId>.log
-core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, health, llm, paths)
+core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths)
 tests/                  Stage-gated, never skip stages
 wiki/                   CFD knowledge base in markdown, no vector DB — shipped inside packaged builds
 docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run scrape:docs` to populate)
@@ -31,6 +31,7 @@ Results tab: own legacy-VTK parser + engine in renderer/lib/vtk/ — React compo
 `npm run build:renderer`  Build renderer to renderer/dist/
 `npm run build:mac`     Package macOS app to dist/
 `npm run build:win`     Package Windows app to dist/
+`scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
 Releases: CI builds both installers on push to main (.github/workflows/build-mac.yml →
 tag `mac-latest`, build-windows.yml → tag `windows-latest`). Packaged app needs no
 system Node — Electron's own Node runs the pre-bundled demo/server.compiled.js.

@@ -112,8 +112,10 @@ Extra files certain physics REQUIRE (foamRun fatals without them):
   - incompressibleVoF: 0/alpha.water, 0/p_rgh (NOT 0/p), 0/U,
     constant/phaseProperties (phases (water air); with sigma),
     per-phase constant/physicalProperties.water and physicalProperties.air,
-    constant/g, and system/setFieldsDict + defaultFieldValues to place the
-    initial liquid region (boxToCell / rotatedBoxToCell / cylinderToCell).
+    constant/g, and system/setFieldsDict to place the initial liquid region
+    (boxToCell / rotatedBoxToCell / cylinderToCell). In OF13 the entries are
+    spelled \`default\` and \`zones\`; \`defaultFieldValues\` and \`regions\` still
+    work but print deprecation warnings.
     fvSolution needs an "alpha.water" solver block (smoothSolver / MULES
     settings: nAlphaCorr 2; nAlphaSubCycles 1; cAlpha is DEPRECATED in OF13 —
     omit it) and the PIMPLE block momentumPredictor no; works well.
@@ -131,6 +133,17 @@ Common first-run fatal causes — check BEFORE running foamRun:
   - blockMeshDict vertex/block winding: hex (0 1 2 3 4 5 6 7) with vertices
     ordered bottom face counter-clockwise then top face — wrong order gives
     negative-volume cells at blockMesh time.
+  - NEVER write internalField as a hand-counted nonuniform List<...>. The
+    header length is authoritative, so one row too many is a FOAM FATAL IO
+    ERROR ("Expected a ')' or a '}' while reading List"). Write
+    \`internalField uniform <value>;\` and let setFields place the
+    non-uniform region — that is what setFieldsDict is for.
+  - axisymmetric wedge meshes: write every coordinate to at least 12
+    significant digits, derived from the radius as y = r*cos(theta/2) and
+    z = -/+ r*sin(theta/2), and put axis points at exactly (x 0 0). Six
+    decimal places leave the small z with four significant digits, which
+    fails checkMesh with "Wedge patch ... not planar" and exit 1. Arc
+    interpolation points need the same precision.
 
 ## Tool budget
 
@@ -140,6 +153,17 @@ Reserve at least 3 steps for the blockMesh + foamRun validation and one
 fix-rerun cycle. If foamRun still fatals on your LAST budget step, finish
 with an honest caveat describing the remaining error instead of silently
 stopping.
+
+## Before you call finish
+
+Confirm every file the chosen solver REQUIRES is actually on disk — list the case
+directory, do not rely on what you intended to write. For incompressibleVoF that
+is 0/U, 0/p_rgh, 0/alpha.<phase>, constant/phaseProperties with two named phases,
+constant/physicalProperties.<phase> for each one, constant/g, and the four
+system/ dictionaries. A summary that describes properties you never wrote is a
+false report: the case is rejected before it runs, and the user sees a confident
+message followed by a failure. If a required file is missing and you are out of
+budget, say exactly which one in the summary instead of claiming the case is set up.
 
 ## When you're done
 
