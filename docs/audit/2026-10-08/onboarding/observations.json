@@ -1,0 +1,51 @@
+{
+  "sourceCommit": "4d184ea990f94fb13959042b0e7ab340cdad2598",
+  "surface": "current renderer build and source demo server in Codex in-app browser",
+  "disposableData": true,
+  "mockedResponses": false,
+  "aiRequestsSent": false,
+  "solverRunsStarted": false,
+  "observations": {
+    "unconfiguredDefault": "Codex CLI / GPT-6.1 Sol; home accessible with machine existing Docker,image,Codex auth",
+    "savedClaudeChoice": "Claude Code CLI / Sonnet survives reload; actual health blocks on Claude auth",
+    "missingKeyValidation": {
+      "selectedUnsavedProvider": "OpenAI",
+      "message": "OpenAI needs an API key before it can generate anything.",
+      "activeElement": "Save button",
+      "alertOrLiveRegions": 0,
+      "simultaneousAriaModalDialogs": 2
+    },
+    "starter": {
+      "created": true,
+      "dockerAvailable": true,
+      "imageAvailable": true,
+      "aiAuthAvailable": false,
+      "runDisabled": true
+    },
+    "referenceResults": {
+      "loaded": true,
+      "field": "U Magnitude",
+      "time": 10,
+      "newSolverRun": false
+    },
+    "compactSetup": {
+      "width": 900,
+      "height": 600,
+      "dialogTop": 24,
+      "dialogBottom": 576.25,
+      "fits": true
+    },
+    "keyboardEscape": {
+      "before": "Settings open, provider dropdown expanded",
+      "action": "Escape on AI provider combobox",
+      "after": "Settings and dropdown dismissed; setup remains, AI settings button focused"
+    },
+    "viewportReset": true
+  },
+  "limitations": [
+    "No clean-machine install or missing-Docker/image download path",
+    "No fresh CLI login performed",
+    "No AI connection request or solver run in this audit",
+    "No screen-reader session or measured contrast compliance"
+  ]
+}

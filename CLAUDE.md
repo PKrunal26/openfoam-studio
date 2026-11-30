@@ -32,6 +32,7 @@ Results tab: own legacy-VTK parser + engine in renderer/lib/vtk/ — React compo
 `npm run build:mac`     Package macOS app to dist/
 `npm run build:win`     Package Windows app to dist/
 `scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
+`scripts/blender/`      Offline Blender render pipelines (`steady/` streamlines+volume+surface, `vof/` free surface); dev-only, never packaged, not a runtime dependency
 Releases: CI builds both installers on push to main (.github/workflows/build-mac.yml →
 tag `mac-latest`, build-windows.yml → tag `windows-latest`). Packaged app needs no
 system Node — Electron's own Node runs the pre-bundled demo/server.compiled.js.

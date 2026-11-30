@@ -8,6 +8,92 @@
 
 ---
 
+## Classroom delivery — January 2027
+
+Decision document: `docs/CLASSROOM_DELIVERY.md` (2026-10-31). Recommendation is a
+per-machine install with local Docker for OpenFOAM, one shared OpenAI-compatible gateway
+Krunal controls for inference, and a pre-generated class-case suite so no lab session
+depends on the gateway. Ordered as in that document; item 1 gates the whole plan.
+
+- `pending` · **Confirm Docker Desktop is installable on the lab machines.** Ask the
+  institution's IT office two things: do students have administrator rights to install
+  Docker Desktop, and does the institution accept Docker's education exemption (Docker's
+  own terms cover "education and learning (for students or instructors)", but CU Boulder
+  reads it as enrolled students only and York requires a commercial subscription for
+  staff doing university business). **If students cannot install Docker, the recommended
+  shape fails** and the only alternative is the 3–4 week multi-tenancy build, which will
+  not be ready for January. Answer this first. Also confirm real headcount with the
+  professor — the document assumes 20–60.
+- `pending` · **Ask the professor to apply to Anthropic's AI for Science programme.**
+  Verified at `support.claude.com/en/articles/11199177` on 2026-10-31: up to $20,000 in
+  API credits over 6 months, reviewed the first Monday of each month with no deadline,
+  eligibility "researchers in academia and nonprofit organizations" attached to a research
+  institution, credits placed in the named organisation's account. It is a research
+  programme and says nothing about classroom teaching, so it needs a research framing —
+  the app's own question (can an agent write valid OpenFOAM 13 cases from natural
+  language, measured against a fixed benchmark suite) is the research, and the course is
+  the evaluation setting. Any fraction of it covers a semester at any model tier. Applying
+  costs a week; apply in week 1 to catch the December review. Separately worth ten minutes:
+  check whether India is on the country list for Google Cloud credits for teaching
+  (`edu.google.com/programs/credits/teaching/`, faculty-only, amount not published) and
+  whether those credits cover Gemini API at all rather than only GCP. **The January plan
+  must still work if every application is refused.**
+- `pending` · **Add token/cost instrumentation.** There is no usage accounting anywhere
+  in `core/agent/` or `demo/server.ts`: nothing reads `result.usage`, so every per-student
+  cost figure in the decision document is an estimate from character counts rather than a
+  measurement. Record input/output tokens, provider and model per LLM call, aggregated per
+  project, alongside the existing `commands.jsonl`. Prerequisite for choosing a class
+  model on evidence.
+- `pending` · **Build the 5–10 case class suite.** Agree the cases with the professor,
+  generate them once with the best available model, solve and verify each, then ship them
+  as example projects. The distribution mechanism already exists: `POST /api/projects/import`
+  (`demo/server.ts:1124`) takes a full project archive, and `starter: 'solved-cavity'`
+  already fabricates a project with a pre-solved archived run and `example: true`
+  (`demo/server.ts:1101–1114`) using zero LLM calls. Extend the `starter` allowlist at
+  `demo/server.ts:1091` (hard-coded to `'cavity' | 'solved-cavity'`) to scan
+  `demo/starters/` so the class cases appear as first-class starters. Estimated to remove
+  80–90 % of per-student inference demand, because creating from a starter and editing
+  files makes no model calls at all.
+- `pending` · **Stand up the shared inference gateway.** One OpenAI-compatible endpoint
+  holding one real provider key, with a per-student virtual key, budget and rate limit.
+  No app change needed: `core/agent/llm.ts` `openai-compatible` takes any `customBaseURL`
+  plus a model, auto-appends `/v1`, and treats the key as optional — and it is one of the
+  two providers that get the post-generation validation loop (`demo/server.ts:367`).
+  Host it on Oracle Always Free (stateless proxy, no GPU need, and its own traffic avoids
+  idle reclamation). Intended tool is LiteLLM Proxy, but **verify its virtual-key and
+  budget features against its own documentation before committing** — that claim is
+  unverified in the decision document.
+- `pending` · **Measure candidate models against the case suite before picking the class
+  default.** Scoring method: run each case through the candidate via `openai-compatible`
+  and score on `core/run/caseLint.ts`, `blockMesh`/`checkMesh` exit codes, and whether
+  `foamRun` reaches `endTime`. Pass/fail per case, not an opinion. Include a Haiku-class
+  frontier model (the cost estimate assumes one) and, if hardware allows, one local
+  open-weights model through LM Studio. The app is most sensitive exactly where small
+  models are weakest — the two demo-day failures were a `nonuniform List` header length
+  disagreeing with its row count and wedge coordinates at six decimal places drifting the
+  half-angle to 2.50001°. No local model should be committed to before this measurement
+  exists.
+- `pending` · **Implement prompt caching.** `streamText` is called with no `cache_control`
+  and no `providerOptions` (`core/agent/llm.ts:85–91`, `core/agent/AgentLoop.ts:114`), so
+  each of the up-to-16 agent steps pays full input price for the whole re-sent prefix
+  including the 9,838-byte system prompt. Largest single addressable cost line in the app.
+- `pending` · **Installer polish: single DMG and EXE**, plus a student setup page covering
+  install, the Docker health check, pasting the gateway URL and key, and running the first
+  starter case. Action item from the 2026-10-31 professor meeting.
+- `pending` · **Dry run with 2–3 real students on their own machines**, end to end, with
+  nobody helping them. Target week of Dec 15. Then hand the professor a one-page lab-day
+  runbook, including what to do if the gateway is down (use the case suite).
+- `pending` · **Measure solve cost for a real coursework case.** Everything measured so
+  far is tutorial scale: the 19 runs in `demo/projects/*/runs.jsonl` are 0–39 s, and the
+  cavity starter is 400 cells. `core/docker/CommandRunner.ts` pins 2 CPUs and 2 GiB per
+  container, so a real multiphase or 3D case is an unknown that affects every delivery
+  option.
+- `pending` · **Fix the stale provider claim in `CLAUDE.md`.** It says the app "falls back
+  to `claude` CLI"; `getActiveProvider()` in `core/setup/appConfig.ts` actually defaults to
+  `codex-cli` when nothing is configured.
+
+---
+
 ## Demo-day failures from the professor review — 2026-10-31
 
 Two cases failed in front of the review group. Both root causes were found, reproduced
@@ -291,4 +377,4 @@ is wedged on the dev machine, and `core/health.ts` changes need a stage0 pass on
 
 ---
 
-_Last updated: 2026-10-08 — Both CLI choices and setup guidance fixed; 281 units and affected Stage 0 pass. Earlier ordered Stage 0–5 evidence retained separately. See the launch implementation report for current candidate evidence and external promotion gates._
+_Last updated: 2026-10-31 — Classroom delivery decision recorded in `docs/CLASSROOM_DELIVERY.md`; ten work items added above, gated on confirming Docker Desktop is installable on the lab machines. Earlier ordered Stage 0–5 evidence retained separately. See the launch implementation report for current candidate evidence and external promotion gates._
