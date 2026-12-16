@@ -16,7 +16,9 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `done` · P0 Case Model: `core/caseModel`, `project.json`, GET/PUT `/api/projects/:id/model`, scenarios
 - `done` · P0 UI: Apple-style tokens, scenario cards on Home, Case Model view, Learn placeholder, Preview badge
 - `done` · P0 DMG built and handed over (`OpenFOAM-Studio-Preview-P0-arm64.dmg`)
-- `pending` · Revert the P0 global restyle (SF font, blue, rounded, gradient cards) to the classroom design language in docs/UI_SPEC.md; user flagged it
+- `done` · Reverted the P0 restyle; P0/P1 screens rebuilt on the Classroom primitives
+- `done` · Inspector column collapses (button, ⌘\ / Ctrl+\), remembered across projects
+- `pending` · IA proposal (stages in the top bar) set aside: user keeps the current sidebar
 - `done` · P1 Shape builder: three.js editor, box/cylinder/sphere, move/turn/size gizmo, holes, auto-sized wind tunnel, saved to project.json
 - `in-progress` · P1 DMG
 - `pending` · Manifold CSG (holes actually cut, STL export) — moved to P3 with the mesher

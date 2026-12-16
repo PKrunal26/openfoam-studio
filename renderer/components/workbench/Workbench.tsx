@@ -86,6 +86,14 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
   // Narrow windows start with the assistant closed so the main area keeps room.
   useEffect(() => { if (window.innerWidth < 1180) setAssistantOpen(false) }, [setAssistantOpen])
   useEffect(() => { setError(null) }, [projectId])
+  // ⌘\ / Ctrl+\ hides or shows the Inspector column, as in most editors.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === '\\' || e.code === 'Backslash')) { e.preventDefault(); useWorkbenchStore.getState().toggleInspector() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Run history: on load, when a run starts (it gets an id) and when it ends.
   useEffect(() => {

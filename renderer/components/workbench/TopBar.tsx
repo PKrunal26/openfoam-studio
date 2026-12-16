@@ -58,7 +58,7 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
 
   return (
     <header className="app-drag shrink-0">
-
+      <ViridisBand className="h-[3px]" />
       <div className="flex h-[52px] items-center gap-3 border-b pl-4 pr-2 text-[13px]">
         <span className="titlebar-inset titlebar-inset--start" aria-hidden />
         <button type="button" className="-ml-[5px] flex h-9 w-9 shrink-0 items-center justify-center transition-colors hover:bg-wash" onClick={onHome} title="All projects" aria-label="All projects"><Mark size={26} /></button>

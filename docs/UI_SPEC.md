@@ -56,7 +56,10 @@ Routing is a hash router (`renderer/lib/router.ts`): `#/` is the project grid,
 |------|------|
 | `TopBar.tsx` | Breadcrumb with inline rename, solver tag, status, Save N files, Export menu (project / support bundle), settings, assistant toggle |
 | `Sidebar.tsx` | Geometry, Setup (derived items from `hooks/useSetup.ts`, which re-reads the dictionaries whenever its store does not hold them for the current file list; a read error shows with Retry; yellow mark on changed fields), Case files, Runs (status block, duration, live progress bar; mesh-only runs are numbered Mesh N, solves Run N); Run / Save and run / Stop button, Generate mesh (outline, hidden while stopping) and a one-line readiness note |
-| `Frame.tsx` | The Inspector column shell |
+| `Frame.tsx` | The Inspector column shell. A collapse button (and ⌘\ / Ctrl+\, wired in `Workbench.tsx`) folds it to a 40 px rail; `useWorkbenchStore.inspectorOpen` keeps the choice in localStorage across projects |
+| `CaseModelView.tsx` | Case Model forms in the Inspector (`Block`, `Readout`, `Segmented`, mono inputs that commit on blur/Enter), read-only `project.json` in Main; edits go through `store/useCaseModelStore.ts` (debounced save) |
+| `GeometryStudio.tsx` + `ShapeViewport.tsx` | Shape builder: parts list and exact-value inspector; three.js viewport (z up, flow +x) with move/turn/size gizmo and the auto-sized wind tunnel |
+| `LearnView.tsx` | Placeholder lesson list (phase 5) |
 | `SetupInspector.tsx` | Forms for one setup item; commit on blur/Enter, Escape reverts, inline validation, Revert/Save bar |
 | `GeometryView.tsx` | `GeometryViewport` (boundary patches, `highlight` dims the rest; faces no patch file covers, i.e. a 2D case's `empty` sides, rebuilt from the internal mesh by `lib/vtk/uncoveredFaces.ts` and named after the unwritten boundary keys; camera fit allows for narrow viewports) and `GeometryWorkspace` (mesh summary + patch list); empty state offers Generate mesh through `MeshActionContext` |
 | `CaseFilesView.tsx` | File tree + Monaco with the `ofs-light` theme. While the assistant works, files it wrote to its staging copy appear as read-only drafts (`useChatStore.streaming.drafts`, fed by `draft-file` events) until the case is applied |
@@ -116,8 +119,9 @@ file in Case files. Generation streams from `POST /api/projects/:id/generate`.
 
 ## Home and modals
 
-`home/ProjectGrid.tsx`: Classroom dashboard layout, numbered project cards with a
-16:10 thumbnail, starter cavity section. The thumbnail is captured from the
+`home/ProjectGrid.tsx`: Classroom dashboard layout, a "Start from a scenario" row
+(`home/ScenarioCards.tsx`, styled like the project cards), numbered project cards with a
+16:10 thumbnail. `ui/PreviewBadge.tsx` is a `Tag` naming the preview milestone and engine. The thumbnail is captured from the
 newest solved run's Fields view (`ResultsWorkspace`, `lib/thumbnail.ts`) and
 stored by `PUT /api/projects/:id/thumbnail`. `settings/CliSignIn.tsx` opens a
 terminal running `claude auth login` / `codex login` (Settings and Setup). `setup/SetupModal.tsx` gates the app when health checks

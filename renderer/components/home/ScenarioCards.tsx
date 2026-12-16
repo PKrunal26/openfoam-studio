@@ -39,24 +39,33 @@ function Art({ id }: { id: ScenarioId }) {
   )
 }
 
+/** Scenario starters, laid out like the project cards: wash picture, mono eyebrow, title. */
 export function ScenarioCards({ busyId, onPick }: { busyId: ScenarioId | null; onPick: (id: ScenarioId) => void }) {
   return (
-    <ul className="grid gap-4 md:grid-cols-3">
-      {SCENARIOS.map((scenario) => (
+    <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+      {SCENARIOS.map((scenario, index) => (
         <li key={scenario.id}>
           <button
             type="button"
             disabled={busyId !== null}
             onClick={() => onPick(scenario.id)}
-            className="group flex h-full w-full flex-col rounded-[22px] border bg-paper p-6 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgb(0_0_0/0.25)] disabled:opacity-60"
+            className="group relative flex w-full flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 disabled:opacity-60"
           >
-            <div className="h-[110px] rounded-2xl bg-wash p-3"><Art id={scenario.id} /></div>
-            <h3 className="t-title mt-5 text-[19px]">{scenario.title}</h3>
-            <p className="mt-1.5 text-[14px] leading-snug text-ink-2">{scenario.summary}</p>
-            <p className="mt-2 text-[12.5px] text-ink-3">{scenario.example}</p>
-            <span className="mt-auto flex items-center gap-1.5 pt-5 text-[14px] font-medium text-primary">
-              {busyId === scenario.id ? <><Spinner size={14} /> Creating</> : <>Start <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></>}
+            <span className="relative block aspect-[16/7] w-full overflow-hidden bg-wash p-4">
+              <Art id={scenario.id} />
+              <span className="absolute left-0 top-0 bg-paper px-2.5 py-1.5 font-mono text-[12px] font-medium">{String(index + 1).padStart(2, '0')}</span>
+              <span className="absolute bottom-0 right-0 flex h-9 w-9 translate-y-full items-center justify-center bg-ink text-white transition-transform group-hover:translate-y-0" aria-hidden>
+                {busyId === scenario.id ? <Spinner size={15} /> : <ArrowRight size={17} />}
+              </span>
+              <span className="absolute inset-x-0 bottom-0 h-[3px] origin-left scale-x-0 bg-primary transition-transform duration-300 group-hover:scale-x-100" aria-hidden />
             </span>
+            <span className="mt-4 flex items-center gap-3">
+              <span className="t-eyebrow truncate">{scenario.defaults.physics.turbulence === "laminar" ? "Laminar" : "Turbulent"} · {scenario.defaults.physics.timeMode}</span>
+              <span className="h-px flex-1 bg-line" />
+            </span>
+            <span className="t-title mt-2 block text-[21px] decoration-primary decoration-2 underline-offset-4 group-hover:underline">{scenario.title}</span>
+            <span className="mt-1.5 block text-[13.5px] leading-relaxed text-ink-2">{scenario.summary}</span>
+            <span className="mt-1 block text-[12.5px] text-ink-3">{scenario.example}</span>
           </button>
         </li>
       ))}

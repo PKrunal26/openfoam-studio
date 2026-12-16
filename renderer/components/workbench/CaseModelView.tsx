@@ -1,151 +1,137 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { useCaseModelStore } from '@/store/useCaseModelStore'
-import { reynoldsNumber, scenarioById, validateCaseModel, type CaseModel, type CaseModelIssue } from '@/lib/caseModel'
+import { reynoldsNumber, scenarioById, validateCaseModel, type CaseModel } from '@/lib/caseModel'
 import { useProjectStore } from '@/store/useProjectStore'
-import { Loading, Notice, Spinner } from '@/components/ui/primitives'
+import { Block, Loading, Notice, Readout, Segmented, formatNumber } from '@/components/ui/primitives'
 import { DemoChip } from '@/components/ui/PreviewBadge'
+import { cn } from '@/lib/cn'
+import { Frame } from './Frame'
 
 type Patch = (draft: CaseModel) => void
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A Case Model value: label and unit above a mono input; commits on blur or Enter, Escape reverts. */
+function ValueField({ label, unit, hint, value, issue, text, onCommit }: {
+  label: string
+  unit?: string
+  hint?: string
+  value: number | string
+  issue?: string
+  text?: boolean
+  onCommit: (value: string) => void
+}) {
+  const shown = typeof value === 'number' ? formatNumber(value) : value
+  const [draft, setDraft] = useState(shown)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => { if (!focused) setDraft(shown) }, [shown, focused])
+  const commit = () => { setFocused(false); if (draft !== shown) onCommit(draft) }
   return (
-    <section className="mt-7">
-      <h3 className="t-eyebrow mb-2 px-1">{title}</h3>
-      <div className="divide-y overflow-hidden rounded-2xl border bg-paper">{children}</div>
-    </section>
-  )
-}
-
-function Row({ label, hint, issue, children }: { label: string; hint?: string; issue?: string; children: ReactNode }) {
-  return (
-    <label className="flex items-center gap-4 px-4 py-3">
-      <span className="min-w-0 flex-1">
-        <span className="block text-[14px]">{label}</span>
-        {issue ? <span className="block text-[12.5px] text-bad">{issue}</span> : hint && <span className="block text-[12.5px] text-ink-3">{hint}</span>}
-      </span>
-      {children}
-    </label>
-  )
-}
-
-function NumberInput({ value, unit, onChange, invalid }: { value: number; unit: string; onChange: (v: number) => void; invalid?: boolean }) {
-  const [text, setText] = useState(String(value))
-  useEffect(() => { if (Number(text) !== value) setText(String(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <span className="flex items-center gap-2">
+    <div className="py-2">
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <span className="truncate text-[13px] font-medium">{label}</span>
+        {unit && <span className="shrink-0 font-mono text-[11.5px] text-ink-3">{unit}</span>}
+      </div>
       <input
-        inputMode="decimal" value={text} aria-invalid={invalid}
-        className="field-input h-9 w-[120px] text-right tabular-nums"
-        onChange={(e) => { setText(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() !== '' && Number.isFinite(n)) onChange(n) }}
+        type="text" spellCheck={false} aria-label={label} aria-invalid={!!issue}
+        className={cn('field-input text-[13px]', !text && 'font-mono tabular-nums')}
+        value={draft}
+        onFocus={() => setFocused(true)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') { setDraft(shown); setFocused(false); e.currentTarget.blur() }
+        }}
       />
-      <span className="w-[44px] text-[13px] text-ink-3">{unit}</span>
-    </span>
-  )
-}
-
-function Choice<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <span className="flex rounded-lg bg-wash p-0.5">
-      {options.map(([id, label]) => (
-        <button key={id} type="button" onClick={() => onChange(id)}
-          className={`rounded-md px-3 py-1.5 text-[13px] transition-colors ${value === id ? 'bg-paper font-medium text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-ink-3 hover:text-ink'}`}>
-          {label}
-        </button>
-      ))}
-    </span>
+      {issue ? <p className="mt-1 text-[12.5px] text-bad">{issue}</p> : hint && <p className="mt-1 text-[12.5px] text-ink-3">{hint}</p>}
+    </div>
   )
 }
 
 function regime(re: number): string {
-  if (re < 2000) return 'Laminar regime'
-  if (re < 4000) return 'Transitional regime'
-  return 'Turbulent regime'
+  if (!Number.isFinite(re)) return '—'
+  if (re < 2000) return 'Laminar'
+  if (re < 4000) return 'Transitional'
+  return 'Turbulent'
 }
 
-/** The Case Model as a form, beside its live JSON. Edits save automatically. */
+const toNumber = (text: string) => (text.trim() === '' ? NaN : Number(text))
+
+/** The Case Model as forms in the Inspector, with its saved JSON beside it. */
 export function CaseModelView() {
   const projectId = useProjectStore((s) => s.project?.id ?? null)
   const { model, state, error, load, set } = useCaseModelStore()
 
   useEffect(() => { if (projectId) void load(projectId) }, [projectId, load])
 
-  const update = (patch: Patch) => {
-    if (!model) return
-    const next = structuredClone(model)
-    patch(next)
-    set(next)
+  if (!model) {
+    return state === 'error'
+      ? <main className="min-w-0 flex-1 p-8"><Notice tone="error">{error}</Notice></main>
+      : <main className="min-w-0 flex-1"><Loading label="Loading the Case Model" /></main>
   }
 
-  if (error && !model) return <main className="min-w-0 flex-1 p-8"><Notice tone="error">{error}</Notice></main>
-  if (!model) return <main className="min-w-0 flex-1"><Loading label="Loading the Case Model" /></main>
-
-  const issues: CaseModelIssue[] = validateCaseModel(model)
+  const update = (patch: Patch) => { const next = structuredClone(model); patch(next); set(next) }
+  const issues = validateCaseModel(model)
   const issueAt = (path: string) => issues.find((i) => i.path === path)?.message
   const re = reynoldsNumber(model)
-  const scenario = scenarioById(model.scenario)
-  const mismatch = re >= 4000 && model.physics.turbulence === 'laminar'
+  const steady = model.physics.timeMode === 'steady'
+  const footer = state === 'saving' ? 'Saving project.json' : state === 'saved' ? 'Saved · project.json' : state === 'error' ? `Not saved · ${error}` : 'project.json'
 
   return (
-    <main className="flex min-w-0 flex-1 overflow-hidden bg-wash">
-      <div className="min-w-0 flex-1 overflow-y-auto px-8 pb-16 pt-8">
-        <div className="mx-auto max-w-[640px]">
-          <div className="flex items-center gap-3">
-            <p className="t-eyebrow">{scenario?.title ?? model.scenario}</p>
-            <span className="text-[12px] text-ink-3">
-              {state === 'saving' ? <span className="inline-flex items-center gap-1.5"><Spinner size={11} /> Saving</span> : state === 'saved' ? 'Saved' : state === 'error' ? <span className="text-bad">Not saved</span> : ''}
-            </span>
+    <>
+      <Frame eyebrow={scenarioById(model.scenario)?.title ?? 'Simulation'} title="Case Model" footer={footer}>
+        <Block label="Flow regime">
+          <Readout label="Reynolds number" value={Number.isFinite(re) ? Math.round(re).toLocaleString() : '—'} />
+          <Readout label="Regime" value={regime(re)} />
+          {re >= 4000 && model.physics.turbulence === 'laminar' && (
+            <Notice tone="warning" className="mt-2">Flow this fast is turbulent. Choose k-ω SST below.</Notice>
+          )}
+        </Block>
+
+        <Block label="Fluid">
+          <ValueField label="Name" text value={model.fluid.name} onCommit={(v) => update((d) => { d.fluid.name = v })} />
+          <ValueField label="Density" unit="kg/m³" value={model.fluid.density} issue={issueAt('fluid.density')} onCommit={(v) => update((d) => { d.fluid.density = toNumber(v) })} />
+          <ValueField label="Kinematic viscosity" unit="m²/s" hint="Air 1.5e-5, water 1e-6" value={model.fluid.kinematicViscosity} issue={issueAt('fluid.kinematicViscosity')} onCommit={(v) => update((d) => { d.fluid.kinematicViscosity = toNumber(v) })} />
+        </Block>
+
+        <Block label="Flow">
+          <ValueField label={model.scenario === 'teaching-cavity' ? 'Lid speed' : 'Inlet speed'} unit="m/s" value={model.flow.speed} issue={issueAt('flow.speed')} onCommit={(v) => update((d) => { d.flow.speed = toNumber(v) })} />
+          <ValueField
+            label="Reference length" unit="m" value={model.flow.referenceLength} issue={issueAt('flow.referenceLength')}
+            hint={model.scenario === 'pipe-flow' ? 'Pipe diameter' : model.scenario === 'teaching-cavity' ? 'Cavity width' : 'Length of the part'}
+            onCommit={(v) => update((d) => { d.flow.referenceLength = toNumber(v) })}
+          />
+        </Block>
+
+        <Block label="Physics">
+          <div className="grid gap-3">
+            <Segmented label="Turbulence" value={model.physics.turbulence} onChange={(v) => update((d) => { d.physics.turbulence = v })}
+              options={[{ value: 'laminar', label: 'Laminar' }, { value: 'kOmegaSST', label: 'k-ω SST' }]} />
+            <Segmented label="Time" value={model.physics.timeMode} onChange={(v) => update((d) => { d.physics.timeMode = v })}
+              options={[{ value: 'steady', label: 'Steady' }, { value: 'transient', label: 'Transient' }]} />
           </div>
-          <h2 className="t-display mt-1 text-[32px]">Case Model</h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">Everything about this simulation in one place. Every screen reads and edits it; OpenFOAM's files are generated from it.</p>
-          <Notice tone="info" className="mt-5 rounded-xl text-[13px]">Preview P0: the Case Model is saved with the project, but runs still use the demo engine's recorded cavity case. The case compiler connects them in phase 3.</Notice>
+        </Block>
 
-          <div className="mt-6 flex items-center gap-5 rounded-2xl bg-gradient-to-br from-[#2997ff] to-[#0060d0] px-6 py-5 text-white">
-            <div>
-              <div className="text-[12.5px] font-medium text-white/80">Reynolds number</div>
-              <div className="t-display text-[34px] tabular-nums">{Number.isFinite(re) ? Math.round(re).toLocaleString() : '—'}</div>
-            </div>
-            <div className="text-[13.5px] leading-snug text-white/90">
-              <div className="font-semibold text-white">{Number.isFinite(re) ? regime(re) : 'Fix the inputs below'}</div>
-              Speed × length ÷ viscosity
-              {mismatch && <div className="mt-1 rounded-md bg-white/20 px-2 py-0.5 text-[12.5px]">Flow this fast is turbulent; consider k-ω SST.</div>}
-            </div>
-          </div>
+        <Block label="Mesh and run">
+          <Segmented label="Mesh fineness" value={model.mesh.fineness} onChange={(v) => update((d) => { d.mesh.fineness = v })}
+            options={[{ value: 'coarse', label: 'Coarse' }, { value: 'medium', label: 'Medium' }, { value: 'fine', label: 'Fine' }]} />
+          <ValueField label={steady ? 'Iterations' : 'End time'} unit={steady ? '' : 's'} value={model.run.endTime} issue={issueAt('run.endTime')} onCommit={(v) => update((d) => { d.run.endTime = toNumber(v) })} />
+        </Block>
 
-          <Section title="Fluid">
-            <Row label="Name"><input className="field-input h-9 w-[220px]" value={model.fluid.name} onChange={(e) => update((d) => { d.fluid.name = e.target.value })} /></Row>
-            <Row label="Density" issue={issueAt('fluid.density')}><NumberInput value={model.fluid.density} unit="kg/m³" invalid={!!issueAt('fluid.density')} onChange={(v) => update((d) => { d.fluid.density = v })} /></Row>
-            <Row label="Kinematic viscosity" hint="Air ≈ 1.5e-5, water ≈ 1e-6" issue={issueAt('fluid.kinematicViscosity')}><NumberInput value={model.fluid.kinematicViscosity} unit="m²/s" invalid={!!issueAt('fluid.kinematicViscosity')} onChange={(v) => update((d) => { d.fluid.kinematicViscosity = v })} /></Row>
-          </Section>
+        <Block label="Geometry">
+          <Readout label="Domain" value={model.geometry.domain === 'wind-tunnel' ? 'Wind tunnel' : model.geometry.domain === 'pipe-interior' ? 'Pipe interior' : 'Box'} />
+          <Readout label="Parts" value={model.geometry.parts.length} />
+        </Block>
+      </Frame>
 
-          <Section title="Flow">
-            <Row label={model.scenario === 'teaching-cavity' ? 'Lid speed' : 'Inlet speed'} issue={issueAt('flow.speed')}><NumberInput value={model.flow.speed} unit="m/s" invalid={!!issueAt('flow.speed')} onChange={(v) => update((d) => { d.flow.speed = v })} /></Row>
-            <Row label="Reference length" hint={model.scenario === 'pipe-flow' ? 'Pipe diameter' : model.scenario === 'teaching-cavity' ? 'Cavity width' : 'Length of the part'} issue={issueAt('flow.referenceLength')}><NumberInput value={model.flow.referenceLength} unit="m" invalid={!!issueAt('flow.referenceLength')} onChange={(v) => update((d) => { d.flow.referenceLength = v })} /></Row>
-          </Section>
-
-          <Section title="Physics">
-            <Row label="Turbulence"><Choice value={model.physics.turbulence} options={[['laminar', 'Laminar'], ['kOmegaSST', 'k-ω SST']]} onChange={(v) => update((d) => { d.physics.turbulence = v })} /></Row>
-            <Row label="Time"><Choice value={model.physics.timeMode} options={[['steady', 'Steady'], ['transient', 'Transient']]} onChange={(v) => update((d) => { d.physics.timeMode = v })} /></Row>
-          </Section>
-
-          <Section title="Mesh and run">
-            <Row label="Mesh fineness" hint="Finer is more accurate and slower"><Choice value={model.mesh.fineness} options={[['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']]} onChange={(v) => update((d) => { d.mesh.fineness = v })} /></Row>
-            <Row label={model.physics.timeMode === 'steady' ? 'Iterations' : 'End time'} issue={issueAt('run.endTime')}><NumberInput value={model.run.endTime} unit={model.physics.timeMode === 'steady' ? 'its' : 's'} invalid={!!issueAt('run.endTime')} onChange={(v) => update((d) => { d.run.endTime = v })} /></Row>
-          </Section>
-
-          <Section title="Geometry">
-            <Row label="Domain" hint="Built in the Geometry Studio (phase 1)"><span className="text-[13.5px] text-ink-2">{model.geometry.domain === 'wind-tunnel' ? 'Wind tunnel' : model.geometry.domain === 'pipe-interior' ? 'Pipe interior' : 'Box'}</span></Row>
-            <Row label="Parts"><span className="text-[13.5px] text-ink-3">{model.geometry.parts.length ? `${model.geometry.parts.length} parts` : 'None yet'}</span></Row>
-          </Section>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4">
+          <span className="font-mono text-[12.5px]">project.json</span>
+          <span className="hidden truncate text-[12.5px] text-ink-3 xl:inline">Read-only. Edit with the forms.</span>
+          <div className="flex-1" />
+          <DemoChip>Not compiled until phase 3</DemoChip>
         </div>
-      </div>
-
-      <aside className="hidden w-[380px] shrink-0 flex-col border-l bg-paper xl:flex">
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <span className="text-[13px] font-semibold">project.json</span>
-          <DemoChip>Live</DemoChip>
-        </div>
-        <pre className="min-h-0 flex-1 overflow-auto px-5 py-4 font-mono text-[12px] leading-[1.6] text-ink-2">{JSON.stringify(model, null, 2)}</pre>
-      </aside>
-    </main>
+        <pre className="min-h-0 flex-1 overflow-auto bg-wash px-5 py-4 font-mono text-[12.5px] leading-[1.65] text-ink-2">{JSON.stringify(model, null, 2)}</pre>
+      </main>
+    </>
   )
 }

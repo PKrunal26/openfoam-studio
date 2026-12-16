@@ -68,7 +68,7 @@ export function Button({ variant = 'outline', size = 'md', className, children, 
       type="button"
       {...rest}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors',
+        'inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors',
         size === 'xs' ? 'h-7 px-2.5 text-[12.5px]' : size === 'sm' ? 'h-8 px-3 text-[13px]' : size === 'lg' ? 'h-11 px-5 text-[15px]' : 'h-9 px-3.5 text-[13.5px]',
         VARIANTS[variant], className,
       )}
@@ -83,7 +83,7 @@ export function IconButton({ label, active, className, children, ...rest }: Butt
     <button
       type="button" aria-label={label} title={label} {...rest}
       className={cn(
-        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40',
+        'inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors disabled:opacity-40',
         active ? 'bg-ink text-white' : 'text-ink-2 hover:bg-wash hover:text-ink', className,
       )}
     >

@@ -32,8 +32,9 @@ function Row({ icon, label, selected, onClick, trailing, indent, title }: {
   icon?: ReactNode; label: ReactNode; selected?: boolean; onClick: () => void; trailing?: ReactNode; indent?: boolean; title?: string
 }) {
   return (
-    <div className={cn('group relative mx-2 flex h-8 items-center rounded-lg', selected ? 'bg-primary-tint' : 'hover:bg-wash')}>
-      <button type="button" title={title} aria-current={selected ? 'true' : undefined} onClick={onClick} className={cn('flex h-full min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-[13.5px]', indent ? 'pl-7' : 'pl-2.5', selected && 'font-medium')}>
+    <div className={cn('group relative flex h-8 items-center', selected ? 'bg-primary-tint' : 'hover:bg-wash')}>
+      {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
+      <button type="button" title={title} aria-current={selected ? 'true' : undefined} onClick={onClick} className={cn('flex h-full min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-[13.5px]', indent ? 'pl-9' : 'pl-4', selected && 'font-medium')}>
         {icon && <span className={cn('flex w-4 shrink-0 justify-center', selected ? 'text-primary-ink' : 'text-ink-3')}>{icon}</span>}
         <span className="truncate">{label}</span>
       </button>

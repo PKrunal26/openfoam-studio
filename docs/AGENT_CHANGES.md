@@ -927,3 +927,27 @@ Use one entry per work session.
   process, which vitest cannot load.
 - Notes: still open: with saved keys, a slow answer to the keychain prompt kills the server
   after 5 s. A longer timeout or a non-fatal failure is the follow-up.
+
+## 2026-12-16 — Back to the Classroom primitives; collapsible Inspector
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: The user kept the current sidebar but said the components were wrong. Reverted
+  the P0 changes to `globals.css` and `primitives.tsx` (system font, blue, rounded corners),
+  restored the sidebar row and top-bar viridis band, and rebuilt the P0 screens on the
+  shared primitives:
+  - Home: back to the Classroom layout, plus a "Start from a scenario" row styled like the
+    project cards.
+  - Case Model: forms in the Inspector `Frame`, with `project.json` read-only in Main.
+  - Learn: a hairline list.
+  - Preview badge and "Preview data" chips: now `Tag`s.
+
+  The Inspector column now collapses to a 40 px rail, by button or ⌘\ / Ctrl+\. The choice
+  is kept in `useWorkbenchStore.inspectorOpen` (localStorage) across projects.
+- Files: `renderer/styles/globals.css`, `renderer/components/ui/{primitives,PreviewBadge}.tsx`,
+  `renderer/components/home/{ProjectGrid,ScenarioCards}.tsx`,
+  `renderer/components/workbench/{Frame,CaseModelView,LearnView,Sidebar,TopBar,Workbench}.tsx`,
+  `renderer/store/useWorkbenchStore.ts`, `tests/unit/renderer/inspectorToggle.test.ts`,
+  `docs/UI_SPEC.md`, `docs/TODO.md`
+- Verification: the toggle test was written first and seen failing; unit suite 433/433;
+  typecheck clean. Checked Home, Case Model, Shape builder (collapsed and open) and Learn in
+  the browser at 1440×900.
