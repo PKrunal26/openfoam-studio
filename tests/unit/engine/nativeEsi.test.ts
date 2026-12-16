@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { chooseEngine, engineInfo, resolveEngineKind } from '../../../core/engine/engine.js'
-import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../../../core/engine/nativeEsi.js'
+import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp, foamSafeCaseDir } from '../../../core/engine/nativeEsi.js'
 
 let tmp: string
 beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofs-esi-')) })
@@ -64,6 +64,20 @@ describe('esiCommandFor', () => {
   })
 })
 
+describe('foamSafeCaseDir', () => {
+  it('keeps a folder OpenFOAM accepts and aliases one with spaces through a stable symlink', () => {
+    const plain = caseWithApplication('icoFoam')
+    expect(foamSafeCaseDir(plain, path.join(tmp, 'links'))).toBe(plain)
+
+    const spaced = path.join(tmp, 'Application Support', 'My Case')
+    fs.mkdirSync(spaced, { recursive: true })
+    const alias = foamSafeCaseDir(spaced, path.join(tmp, 'links'))
+    expect(alias).not.toMatch(/\s/)
+    expect(fs.realpathSync(alias)).toBe(fs.realpathSync(spaced))
+    expect(foamSafeCaseDir(spaced, path.join(tmp, 'links'))).toBe(alias)
+  })
+})
+
 describe('createNativeEsiExecutor', () => {
   it('runs the launcher with the command, streams stdout and stderr, and returns the exit code', async () => {
     const launcher = path.join(tmp, 'openfoam')
@@ -74,6 +88,22 @@ describe('createNativeEsiExecutor', () => {
     expect(code).toBe(3)
     expect(lines).toContain(`ran blockMesh -case ${dir}`)
     expect(lines).toContain('warn')
+  })
+
+  it('hands OpenFOAM a space-free alias for a case folder with spaces', async () => {
+    const launcher = path.join(tmp, 'openfoam')
+    fs.writeFileSync(launcher, '#!/bin/sh\necho "ran $@"\necho "pwd $PWD"\n', { mode: 0o755 })
+    const spaced = path.join(tmp, 'Application Support', 'case')
+    fs.mkdirSync(path.join(spaced, 'system'), { recursive: true })
+    fs.writeFileSync(path.join(spaced, 'system', 'controlDict'), 'application icoFoam;\n')
+    const lines: string[] = []
+    const code = await createNativeEsiExecutor({ launcher, aliasRoot: path.join(tmp, 'links') })({ command: 'foamRun', args: ['-case', '/cavity'], caseDir: spaced, onLine: (l) => lines.push(l) })
+    expect(code).toBe(0)
+    const ran = lines.find((l) => l.startsWith('ran '))!
+    expect(ran).toMatch(/^ran icoFoam -case \S+$/)
+    const alias = ran.split(' ')[3]
+    expect(fs.realpathSync(alias)).toBe(fs.realpathSync(spaced))
+    expect(lines).toContain(`pwd ${alias}`)
   })
 
   it('stops the process when aborted', async () => {

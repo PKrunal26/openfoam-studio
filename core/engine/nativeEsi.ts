@@ -7,6 +7,7 @@
  * allowlisted commands below can run, as argument vectors, never through a shell.
  */
 import { spawn } from 'child_process'
+import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -89,18 +90,49 @@ export function esiCommandFor(command: string, args: string[], caseDir: string):
   return { command: resolved, args: out }
 }
 
+/** Characters OpenFOAM keeps in a file name; anything else (spaces, quotes…) makes it refuse the path. */
+const FOAM_SAFE_PATH = /^[A-Za-z0-9_./+-]+$/
+
+function defaultAliasRoot(): string {
+  const preferred = path.join(os.tmpdir(), 'ofs-case-links')
+  return FOAM_SAFE_PATH.test(preferred) ? preferred : path.join('/tmp', 'ofs-case-links')
+}
+
+/**
+ * OpenFOAM rejects case paths with spaces, and the app keeps projects under
+ * "~/Library/Application Support/OpenFOAM Studio…". For such a folder, return a
+ * stable symlink in a space-free folder that points at it; otherwise the folder itself.
+ */
+export function foamSafeCaseDir(caseDir: string, aliasRoot: string = defaultAliasRoot()): string {
+  if (FOAM_SAFE_PATH.test(caseDir)) return caseDir
+  const target = path.resolve(caseDir)
+  const alias = path.join(aliasRoot, crypto.createHash('sha256').update(target).digest('hex').slice(0, 16))
+  fs.mkdirSync(aliasRoot, { recursive: true })
+  let current: string | null = null
+  try { current = fs.readlinkSync(alias) } catch { /* missing */ }
+  if (current !== target) {
+    fs.rmSync(alias, { force: true })
+    fs.symlinkSync(target, alias, 'dir')
+  }
+  return alias
+}
+
 /** Run allowlisted commands through the OpenFOAM.app launcher; abort stops the whole process group. */
-export function createNativeEsiExecutor(options: { launcher: string }): CommandExecutor {
-  return ({ command, args, caseDir, signal, onLine }) => new Promise<number>((resolve, reject) => {
+export function createNativeEsiExecutor(options: { launcher: string; aliasRoot?: string }): CommandExecutor {
+  return ({ command, args, caseDir: realCaseDir, signal, onLine }) => new Promise<number>((resolve, reject) => {
     let resolvedCommand: { command: string; args: string[] }
-    try { resolvedCommand = esiCommandFor(command, args, caseDir) } catch (err) { reject(err); return }
+    let caseDir: string
+    try {
+      caseDir = foamSafeCaseDir(realCaseDir, options.aliasRoot)
+      resolvedCommand = esiCommandFor(command, args, caseDir)
+    } catch (err) { reject(err); return }
     if (signal?.aborted) { reject(signal.reason ?? new Error('Aborted')); return }
 
     const child = spawn(options.launcher, [resolvedCommand.command, ...resolvedCommand.args], {
       cwd: caseDir,
       detached: true, // own process group, so abort reaches the solver the launcher starts
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env },
+      env: { ...process.env, PWD: caseDir }, // OpenFOAM reads $PWD; keep it on the space-free alias
     })
     let aborted: unknown = null
     let killTimer: ReturnType<typeof setTimeout> | null = null

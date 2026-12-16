@@ -1019,3 +1019,23 @@ Use one entry per work session.
     the run record shows success, mesh checked, solver completed, finite fields and final
     time 10 = endTime.
   - Fields showed U magnitude at t = 10 s (101 steps). Convergence plotted Ux/Uy/p.
+
+## 2026-12-16 — Native ESI P2: case folders with spaces
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: The user's first mesh run in the installed P2 app failed: blockMesh exited 1 with
+  `fileName::stripInvalid() called for invalid fileName`. OpenFOAM refuses paths with spaces,
+  and the packaged app keeps projects under `~/Library/Application Support/OpenFOAM Studio
+  Preview/`. Earlier checks used scratch folders without spaces, so they missed it.
+  - New `foamSafeCaseDir`: if a case folder holds characters OpenFOAM strips, return a stable
+    symlink (sha256 of the real path) in `<tmpdir>/ofs-case-links`, else the folder itself.
+  - The native executor runs every command through that alias: `-case <alias>`, cwd and
+    `$PWD` set to it. Output lands in the real folder; VTK files take the alias name, and
+    the manifest already reads any `*.vtk.series`.
+- Files: `core/engine/nativeEsi.ts`, `tests/unit/engine/nativeEsi.test.ts`, `docs/TODO.md`
+- Verification:
+  - Two new tests were written first and seen failing, then pass.
+  - Real OpenFOAM in a folder with spaces: blockMesh, icoFoam and foamToVTK all exit 0.
+  - Rebuilt the P2 DMG, installed it over the user's Preview app and reran their Lid-driven
+    cavity project. All 5 steps exit 0, final time 10 = endTime, Fields at t = 10 s (101/101).
+  - Pressed ⌘\ in the packaged app: it hid and then restored the side panel.
