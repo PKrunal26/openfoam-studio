@@ -22,6 +22,8 @@ import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/e
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
+import { starterFor } from '../core/caseModel/starters.js'
+import { buildRunReport } from '../core/report/runReport.js'
 import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
   loadApiKeyIntoEnv,
@@ -1188,10 +1190,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const meta: ProjectMeta = { id, name, prompt, status: starter ? 'unvalidated' : 'idle', createdAt: new Date().toISOString(), messages: [], retryCount: 0 }
     try {
       if (starter) {
-        copyCase(FIXTURE_DIR, caseDir, true)
+        copyCase(scenario !== undefined ? path.join(PROJECT_ROOT, 'demo', 'starters', starterFor(scenario as ScenarioId, ENGINE === 'native')) : FIXTURE_DIR, caseDir, true)
         assertCaseExecutionPolicy(caseDir)
         meta.revision = caseRevision(caseDir)
-        meta.validation = { ok: false, checkedAt: new Date().toISOString(), note: 'Bundled Re=100 laminar cavity inputs; mesh, solver, and benchmark validation have not been run for this project.' }
+        meta.validation = { ok: false, checkedAt: new Date().toISOString(), note: scenario === 'dam-break' ? 'Bundled ESI damBreak tutorial inputs (interFoam); not yet run for this project.' : 'Bundled Re=100 laminar cavity inputs; mesh, solver, and benchmark validation have not been run for this project.' }
         if (starter === 'solved-cavity') {
           const reference = path.join(PROJECT_ROOT, 'demo', 'starters', 'solved-cavity')
           if (!fs.existsSync(reference)) throw new HttpError(503, 'The bundled reference example is unavailable')
@@ -1421,6 +1423,23 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const file = requestCaseFile(projectRunsLogDir(projectId), `${runId}.log`)
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(fs.readFileSync(file, 'utf8'))
+    return
+  }
+  if (action === 'runs' && parts.length === 6 && parts[5] === 'report' && req.method === 'GET') {
+    const runId = parts[4]!
+    if (!/^[a-zA-Z0-9-]{1,64}$/.test(runId)) throw new HttpError(400, 'Invalid run ID')
+    const run = readJsonl<RunRecord>(projectRunsJsonl(projectId)).find(r => r.id === runId)
+    if (!run) throw new HttpError(404, 'Run not found')
+    const logFile = projectRunLogPath(projectId, runId)
+    const coeffDir = path.join(PROJECTS_DIR, projectId, 'runs', runId, 'case', 'postProcessing', 'forceCoeffs', '0')
+    const coeffFile = ['coefficient.dat', 'forceCoeffs.dat'].map(name => path.join(coeffDir, name)).find(file => fs.existsSync(file))
+    const html = buildRunReport({
+      projectName: meta.name, model: readCaseModel(projectId, meta.name), run,
+      log: fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '',
+      ...(coeffFile ? { forceCoeffs: fs.readFileSync(coeffFile, 'utf8') } : {}),
+    })
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.end(html)
     return
   }
   if (action === 'commands' && parts.length === 4 && req.method === 'GET') {

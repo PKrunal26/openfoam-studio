@@ -227,6 +227,21 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
     } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
   }
 
+  const reportRun = runs.find((r) => r.status === 'success' || r.status === 'failed')
+  const onReport = async () => {
+    if (!reportRun) return
+    try {
+      const res = await backendFetch(api.runReportUrl(project.id, reportRun.id))
+      if (!res.ok) throw new Error(`Report failed: ${res.status}`)
+      const url = URL.createObjectURL(await res.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${project.name.replace(/[^a-z0-9_-]/gi, '_')}-run-${reportRun.id}.html`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+  }
+
   const status = runStatus === 'running' ? { text: 'Running', tone: 'primary' as const }
     : streaming ? { text: 'Assistant is working', tone: 'primary' as const }
     : undefined
@@ -245,6 +260,7 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
         onRename={onRename}
         onExport={() => useEditorStore.getState().guard(() => { void onExport(false) })}
         onSupport={() => void onExport(true)}
+        {...(reportRun ? { onReport: () => void onReport() } : {})}
         onSettings={onOpenSettings}
         onSaveAll={() => void onSaveAll()}
         dirtyCount={dirtyCount}

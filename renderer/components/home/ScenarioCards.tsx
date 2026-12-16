@@ -29,6 +29,16 @@ function Art({ id }: { id: ScenarioId }) {
       </svg>
     )
   }
+  if (id === 'dam-break') {
+    return (
+      <svg viewBox="0 0 240 120" className="h-full w-full" aria-hidden>
+        <path d="M60 14 V 112 H 180 V 14" fill="none" className="stroke-ink" strokeWidth={3} />
+        <path d="M62 110 V 52 H 92 C 100 70, 118 96, 150 104 C 162 107, 172 106, 178 104 V 110 Z" className="fill-primary/25" />
+        <path d="M92 52 C 100 70, 118 96, 150 104 C 162 107, 172 106, 178 104" fill="none" className="stroke-primary" strokeWidth={2} />
+        <rect x="114" y="98" width="8" height="12" className="fill-ink" />
+      </svg>
+    )
+  }
   return (
     <svg viewBox="0 0 240 120" className="h-full w-full" aria-hidden>
       <rect x="72" y="18" width="96" height="96" rx="3" fill="none" className="stroke-ink" strokeWidth={3} />
@@ -42,7 +52,7 @@ function Art({ id }: { id: ScenarioId }) {
 /** Scenario starters, laid out like the project cards: wash picture, mono eyebrow, title. */
 export function ScenarioCards({ busyId, onPick }: { busyId: ScenarioId | null; onPick: (id: ScenarioId) => void }) {
   return (
-    <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 xl:grid-cols-4">
       {SCENARIOS.map((scenario, index) => (
         <li key={scenario.id}>
           <button

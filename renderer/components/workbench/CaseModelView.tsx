@@ -113,7 +113,7 @@ export function CaseModelView() {
         <Block label="Flow regime">
           <Readout label="Reynolds number" value={Number.isFinite(re) ? Math.round(re).toLocaleString() : '—'} />
           <Readout label="Regime" value={regime(re)} />
-          {re >= 4000 && model.physics.turbulence === 'laminar' && (
+          {re >= 4000 && model.physics.turbulence === 'laminar' && model.scenario !== 'dam-break' && (
             <Notice tone="warning" className="mt-2">Flow this fast is turbulent. Choose k-ω SST below.</Notice>
           )}
         </Block>

@@ -289,6 +289,7 @@ export async function openLoginTerminal(provider: 'claude-cli' | 'codex-cli'): P
 }
 export function projectExportUrl(id: string): string { return backendUrl(`/api/projects/${id}/export`) }
 export function projectSupportUrl(id: string): string { return backendUrl(`/api/projects/${id}/support`) }
+export function runReportUrl(id: string, runId: string): string { return backendUrl(`/api/projects/${id}/runs/${encodeURIComponent(runId)}/report`) }
 
 export async function renameProject(id: string, name: string): Promise<ProjectMeta> {
   const res = await backendFetch(backendUrl(`/api/projects/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })

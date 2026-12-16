@@ -6,7 +6,7 @@
  * write OpenFOAM dictionaries directly. Stored per project as project.json.
  */
 
-export type ScenarioId = 'external-aero' | 'pipe-flow' | 'teaching-cavity'
+export type ScenarioId = 'external-aero' | 'pipe-flow' | 'teaching-cavity' | 'dam-break'
 export type Turbulence = 'laminar' | 'kOmegaSST'
 export type TimeMode = 'steady' | 'transient'
 export type Domain = 'wind-tunnel' | 'pipe-interior' | 'box'
@@ -99,6 +99,21 @@ export const SCENARIOS: readonly Scenario[] = [
       geometry: { domain: 'box', parts: [], faceTags: { movingWall: 'wall', fixedWalls: 'wall' } },
       mesh: { fineness: 'coarse' },
       run: { endTime: 10, writeInterval: 20 },
+    },
+  },
+  {
+    id: 'dam-break',
+    title: 'Dam break',
+    summary: 'A column of water collapses and sloshes round an obstacle: free-surface flow.',
+    example: 'Waves, sloshing tanks, filling and draining',
+    defaults: {
+      fluid: WATER,
+      // Collapse speed ~ sqrt(g·H) for the 0.292 m column; the domain is 0.584 m wide.
+      flow: { speed: 1.7, referenceLength: 0.584 },
+      physics: { turbulence: 'laminar', timeMode: 'transient' },
+      geometry: { domain: 'box', parts: [], faceTags: { leftWall: 'wall', rightWall: 'wall', lowerWall: 'wall', atmosphere: 'outlet' } },
+      mesh: { fineness: 'coarse' },
+      run: { endTime: 1, writeInterval: 0.05 },
     },
   },
 ]

@@ -20,6 +20,12 @@ describe('written numerical evidence', () => {
     write('alpha.oil', 'uniform 1.3')
     expect(validateWrittenFields(root, { requiredFields: ['alpha.oil'] }).issues).toContain('Phase fraction alpha.oil is outside [0,1]')
   })
+  it('accepts the round-off a bounded interface scheme leaves (ESI interFoam dam break: -1.3e-6)', () => {
+    write('alpha.water', 'nonuniform List<scalar> 3 (-1.30193e-06 0.5 1)')
+    expect(validateWrittenFields(root, { requiredFields: ['alpha.water'] }).ok).toBe(true)
+    write('alpha.water', 'nonuniform List<scalar> 2 (-0.001 1)')
+    expect(validateWrittenFields(root, { requiredFields: ['alpha.water'] }).ok).toBe(false)
+  })
   it('requires written progress rather than only an initial field', () => {
     fs.rmSync(path.join(root, '1'), { recursive: true })
     expect(validateWrittenFields(root).ok).toBe(false)

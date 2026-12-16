@@ -65,7 +65,7 @@ export function validateWrittenFields(caseDir: string, options: {
     const tokens = payload.replace(/[()]/g, ' ').trim().split(/\s+/)
     const values = tokens.map(Number)
     if (values.length !== expected || values.some(value => !Number.isFinite(value))) { issues.push(`Invalid count or non-finite internal values in ${name}`); continue }
-    if (name.startsWith('alpha.') && values.some(value => value < -1e-6 || value > 1 + 1e-6)) { issues.push(`Phase fraction ${name} is outside [0,1]`); continue }
+    if (name.startsWith('alpha.') && values.some(value => value < -1e-5 || value > 1 + 1e-5)) { issues.push(`Phase fraction ${name} is outside [0,1]`); continue }
     if (['k', 'epsilon', 'omega', 'nut'].includes(name) && values.some(value => value < -1e-12)) { issues.push(`Negative turbulence quantity ${name}`); continue }
     checkedFields.push(name)
   }

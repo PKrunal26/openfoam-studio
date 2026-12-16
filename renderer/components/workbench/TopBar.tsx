@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Download, LifeBuoy, MessageSquare, PanelLeft, Save, Settings } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, FileText, LifeBuoy, MessageSquare, PanelLeft, Save, Settings } from 'lucide-react'
 import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 import { Button, IconButton, Mark, Spinner, ViridisBand } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 import { PreviewBadge } from '@/components/ui/PreviewBadge'
 
-function ExportMenu({ onExport, onSupport }: { onExport: () => void; onSupport: () => void }) {
+function ExportMenu({ onExport, onSupport, onReport }: { onExport: () => void; onSupport: () => void; onReport?: () => void }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative">
@@ -20,6 +20,10 @@ function ExportMenu({ onExport, onSupport }: { onExport: () => void; onSupport: 
               <Download size={15} className="mt-0.5 shrink-0 text-ink-3" />
               <span><span className="block text-[13.5px]">Export project</span><span className="block text-[12px] text-ink-3">Case files, chat and runs as one JSON file</span></span>
             </button>
+            <button type="button" role="menuitem" disabled={!onReport} className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-wash disabled:opacity-50 disabled:hover:bg-transparent" onClick={() => { setOpen(false); onReport?.() }}>
+              <FileText size={15} className="mt-0.5 shrink-0 text-ink-3" />
+              <span><span className="block text-[13.5px]">Run report</span><span className="block text-[12px] text-ink-3">{onReport ? 'Setup, checks, residuals and forces of the latest run, as a web page' : 'Run the simulation first'}</span></span>
+            </button>
             <button type="button" role="menuitem" className="flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-wash" onClick={() => { setOpen(false); onSupport() }}>
               <LifeBuoy size={15} className="mt-0.5 shrink-0 text-ink-3" />
               <span><span className="block text-[13.5px]">Support bundle</span><span className="block text-[12px] text-ink-3">Project, chat and commands with known credentials redacted. Review before sharing.</span></span>
@@ -31,13 +35,15 @@ function ExportMenu({ onExport, onSupport }: { onExport: () => void; onSupport: 
   )
 }
 
-export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupport, onSettings, onSaveAll, dirtyCount, saving, status, assistantOpen, onToggleAssistant }: {
+export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupport, onReport, onSettings, onSaveAll, dirtyCount, saving, status, assistantOpen, onToggleAssistant }: {
   projectName: string
   solver?: string
   onHome: () => void
   onRename?: (name: string) => Promise<void>
   onExport?: () => void
   onSupport?: () => void
+  /** Download the latest run's report; missing until there is a finished run. */
+  onReport?: () => void
   onSettings: () => void
   onSaveAll?: () => void
   dirtyCount: number
@@ -101,7 +107,7 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
             {saving ? <Spinner size={13} /> : <Save size={13} />} Save {dirtyCount} {dirtyCount === 1 ? 'file' : 'files'}
           </Button>
         )}
-        {onExport && onSupport && <ExportMenu onExport={onExport} onSupport={onSupport} />}
+        {onExport && onSupport && <ExportMenu onExport={onExport} onSupport={onSupport} {...(onReport ? { onReport } : {})} />}
         <IconButton label="Settings" onClick={onSettings}><Settings size={16} /></IconButton>
         <Button variant="ghost" size="sm" className={cn('font-normal', assistantOpen ? 'bg-wash text-ink' : 'text-ink-3')} aria-pressed={assistantOpen} onClick={onToggleAssistant} title={assistantOpen ? 'Hide the assistant' : 'Show the assistant'}>
           <MessageSquare size={14} /> Assistant
