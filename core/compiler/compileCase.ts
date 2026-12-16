@@ -523,6 +523,19 @@ function caseFileHashes(caseDir: string): Record<string, string> {
   return hashes
 }
 
+function sameHashes(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  for (const key of keys) if (a[key] !== b[key]) return false
+  return true
+}
+
+/** For projects compiled before stamps existed: does the case differ from fresh compiler output? */
+export function caseDiffersFromCompiled(caseDir: string, compiled: CompiledCase): boolean {
+  const expected: Record<string, string> = {}
+  for (const [rel, text] of Object.entries(compiled.files)) expected[rel] = createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
+  return !sameHashes(expected, caseFileHashes(caseDir))
+}
+
 /**
  * True when the case files differ from what the compiler last wrote: the assistant or the
  * editor changed them (e.g. an S-bend blockMeshDict the Case Model cannot describe), so a
@@ -532,8 +545,5 @@ export function caseEditedSinceCompile(caseDir: string, stampPath: string): bool
   if (!fs.existsSync(stampPath)) return false
   let stamp: Record<string, string>
   try { stamp = JSON.parse(fs.readFileSync(stampPath, 'utf8')) } catch { return false }
-  const now = caseFileHashes(caseDir)
-  const keys = new Set([...Object.keys(stamp), ...Object.keys(now)])
-  for (const key of keys) if (stamp[key] !== now[key]) return true
-  return false
+  return !sameHashes(stamp, caseFileHashes(caseDir))
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { caseEditedSinceCompile, writeCompiledCase } from '../../../core/compiler/compileCase.js'
+import { caseDiffersFromCompiled, caseEditedSinceCompile, writeCompiledCase } from '../../../core/compiler/compileCase.js'
 
 let root: string
 let caseDir: string
@@ -37,5 +37,11 @@ describe('compiled case stamp', () => {
     expect(caseEditedSinceCompile(caseDir, stamp)).toBe(false)
     fs.rmSync(path.join(caseDir, '0', 'U'))
     expect(caseEditedSinceCompile(caseDir, stamp)).toBe(true)
+  })
+  it('compares a case with no stamp (compiled before stamps existed) to fresh compiler output', () => {
+    writeCompiledCase(caseDir, compiled)
+    expect(caseDiffersFromCompiled(caseDir, compiled)).toBe(false)
+    fs.writeFileSync(path.join(caseDir, 'system', 'blockMeshDict'), 's-bend\n')
+    expect(caseDiffersFromCompiled(caseDir, compiled)).toBe(true)
   })
 })

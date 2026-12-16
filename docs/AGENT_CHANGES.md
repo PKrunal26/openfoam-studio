@@ -1147,3 +1147,7 @@ Use one entry per work session.
     recompiles (the model is then the source of truth again).
 - Files: `core/compiler/compileCase.ts`, `demo/server.ts`, `tests/unit/compiler/compiledStamp.test.ts`, `CLAUDE.md`
 - Verification: four new tests seen failing first; unit suite 498/498; typecheck clean.
+- Follow-up: projects compiled before stamps existed have no `compiled.json`. A run now
+  compares such a case with fresh compiler output; if the project already has runs and the
+  files differ, it treats them as edited too (the user's pipe project was in this state).
+  One more test; unit suite 499/499; typecheck clean.

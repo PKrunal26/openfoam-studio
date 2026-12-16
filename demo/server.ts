@@ -21,7 +21,7 @@ import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postpr
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
-import { caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
+import { caseDiffersFromCompiled, caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
 import { translateFoundationCase } from '../core/engine/foundationToEsi.js'
 import { buildRunReport } from '../core/report/runReport.js'
@@ -478,14 +478,19 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   // Foundation OpenFOAM, so it keeps the case files as they are.
   const compileNotes: string[] = []
   const compiledStamp = path.join(PROJECTS_DIR, projectId, 'compiled.json')
+  const editedNote = 'Case files were edited after the Case Model compiled them; running them as edited. Changing the Case Model recompiles them.'
   if (ENGINE !== 'docker' && caseEditedSinceCompile(sourceCase, compiledStamp)) {
     // The assistant or the editor changed the compiled files (e.g. an S-bend the Case Model
     // cannot describe). Recompiling would silently throw that work away.
-    compileNotes.push('Case files were edited after the Case Model compiled them; running them as edited. Changing the Case Model recompiles them.')
+    compileNotes.push(editedNote)
   } else if (ENGINE !== 'docker') {
     let compiled: ReturnType<typeof compileCase>
     try { compiled = compileCase(readCaseModel(projectId, meta.name)) } catch (error) { throw new HttpError(422, error instanceof Error ? error.message : String(error)) }
-    if (compiled) {
+    // Compiled before stamps existed and already run: a difference from fresh output is an edit.
+    const hadRuns = fs.existsSync(path.join(PROJECTS_DIR, projectId, 'runs.jsonl'))
+    if (compiled && !fs.existsSync(compiledStamp) && hadRuns && caseDiffersFromCompiled(sourceCase, compiled)) {
+      compileNotes.push(editedNote)
+    } else if (compiled) {
       writeCompiledCase(sourceCase, compiled, compiledStamp)
       compileNotes.push(`Case compiled from the Case Model: ${compiled.summary.solver}, ${compiled.summary.backgroundCells} background cells, surface refinement level ${compiled.summary.surfaceLevel}.`)
       compileNotes.push(...compiled.warnings.map(w => `Note: ${w}`))
