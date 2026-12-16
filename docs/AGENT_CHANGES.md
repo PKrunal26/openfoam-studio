@@ -1124,3 +1124,11 @@ Use one entry per work session.
 - Files: `core/engine/foundationToEsi.ts`, `core/run/validateCase.ts`, `demo/server.ts`,
   `tests/unit/engine/foundationToEsi.test.ts`, `tests/unit/agent/validateCase.test.ts`
 - Verification: four new tests written first and seen failing; unit suite 494/494; typecheck clean.
+- End-to-end check in the installed app after the fix (Claude Code CLI, Sonnet 5.5):
+  - Run 2 of the assistant's dune: translated to simpleFoam, converged in 137 iterations;
+    near-surface Ux peaks at 9.8 m/s at the crest (1.2 × inflow) and reverses from
+    x ≈ 7.25 to 11.5 m.
+  - Follow-up request ("steeper lee, crest at 8 m, write wall shear stress"): assistant
+    regenerated, validation passed, run 3 converged in 129 iterations, `wallShearStress`
+    written by ESI unchanged. Peak ground shear 1.8 × upstream at x = 7.9 m; reverse shear
+    from x = 8.5 to 13.5 m.

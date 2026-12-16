@@ -39,6 +39,9 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `done` · P6 run report: GET `/api/projects/:id/runs/:runId/report` (HTML), in the Export menu
 - `pending` · P6 CHT (chtMultiRegionFoam) and compressible (rhoSimpleFoam)
 - `done` · P4 Windows installer builds (`OpenFOAM-Studio-Preview-P6-Setup-x64.exe`); engine falls back to the labelled demo engine
+- `done` · Assistant-written (Foundation) cases run on the native ESI engine: run copies are translated (`core/engine/foundationToEsi.ts`, incompressibleFluid only) and post-generation validation uses the run's engine
+- `pending` · Translate more Foundation modules for native (incompressibleVoF → interFoam, fluid → rhoSimpleFoam/buoyant)
+- `pending` · Results viewer zooms slowly on small features (a 1 m dune in a 90 m domain needed ~100 wheel ticks)
 - `pending` · P4 native ESI engine on Windows (unproven; needs an OpenFOAM for Windows install to test)
 - `pending` · New shape projects show cavity setup pages until the first shape is saved
 
