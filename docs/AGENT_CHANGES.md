@@ -1094,3 +1094,14 @@ Use one entry per work session.
 - Files: `core/setup/appConfig.ts`, `demo/server.ts`, `renderer/components/settings/SettingsModal.tsx`,
   `tests/unit/appConfig.test.ts`
 - Verification: three new tests written first and seen failing; unit suite 489/489; typecheck clean.
+- Follow-up: reinstalling showed the same cause can stop the app from starting ("Startup
+  Error … write EPIPE"). At launch the server loads keys through Electron; with a stored
+  `credentials.enc`, Electron's `safeStorage.decryptString` waits on the macOS Keychain
+  prompt, the server's 5 s timeout made it exit, and Electron's late reply hit a closed pipe.
+  - `initializeCredentialStore` no longer throws on a timeout: it starts with no keys, a key
+    change fails with the plain Keychain reason, and a background load (10 min) adopts the
+    keys once the prompt is answered. Test first.
+  - `electron-main.cjs`: replies only go to a connected server; saving an empty key set
+    deletes `credentials.enc` instead of encrypting `{}`; a load that decrypts to no keys
+    deletes it too, so CLI-login users never meet the Keychain again.
+  - Unit suite 490/490 (four runs; one earlier run had a single failure that did not recur).

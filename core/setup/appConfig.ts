@@ -174,10 +174,11 @@ export function removeProviderKeys(cfg: AppConfig, providers: Array<keyof Provid
 }
 
 /** Electron alone handles OS encryption; the headless core communicates via Node IPC. */
-export async function initializeCredentialStore(): Promise<void> {
+export async function initializeCredentialStore(options: { timeoutMs?: number; retryTimeoutMs?: number } = {}): Promise<void> {
   if (process.env['OFS_CREDENTIAL_IPC'] !== '1') return
   if (!process.send) throw new Error('Credential broker is unavailable')
-  const request = (action: 'load' | 'save', keys?: ProviderKeys): Promise<ProviderKeys> => new Promise((resolve, reject) => {
+  const { timeoutMs = 5_000, retryTimeoutMs = 10 * 60_000 } = options
+  const request = (action: 'load' | 'save', keys?: ProviderKeys, wait = timeoutMs): Promise<ProviderKeys> => new Promise((resolve, reject) => {
     const id = randomUUID()
     const onMessage = (message: unknown) => {
       if (!message || typeof message !== 'object') return
@@ -188,14 +189,28 @@ export async function initializeCredentialStore(): Promise<void> {
       if (reply.error) reject(new Error(reply.error))
       else resolve(reply.keys ?? {})
     }
-    const timer = setTimeout(() => { process.off('message', onMessage); reject(new Error('Credential broker timed out')) }, 5_000)
+    const timer = setTimeout(() => { process.off('message', onMessage); reject(new Error('Credential broker timed out')) }, wait)
+    timer.unref?.()
     process.on('message', onMessage)
     process.send?.({ type: 'ofs-credentials', id, action, ...(keys ? { keys } : {}) })
   })
-  const keys = await request('load')
-  const legacy = readConfig()
-  setCredentialStore({ keys, save: async values => { await request('save', values) } })
-  if (legacy.apiKeys || legacy.anthropicApiKey) await writeConfig({ ...legacy, apiKeys: { ...legacy.apiKeys, ...keys } })
+  const adopt = async (keys: ProviderKeys) => {
+    const legacy = readConfig()
+    setCredentialStore({ keys, save: async values => { await request('save', values) } })
+    if (legacy.apiKeys || legacy.anthropicApiKey) await writeConfig({ ...legacy, apiKeys: { ...legacy.apiKeys, ...keys } })
+  }
+  try {
+    await adopt(await request('load'))
+  } catch (error) {
+    // A macOS Keychain prompt waits for a person (always after an ad-hoc signed reinstall).
+    // Start without keys rather than not at all; a key change fails with a plain reason, and
+    // the stored keys are adopted as soon as the prompt is answered.
+    console.error('[credentials] Keychain did not answer at startup:', error instanceof Error ? error.message : error)
+    setCredentialStore({ keys: {}, save: async () => { throw new Error('Credential broker timed out: macOS Keychain prompt unanswered') } })
+    void request('load', undefined, retryTimeoutMs).then(adopt).catch(retryError => {
+      console.error('[credentials] Keychain still unavailable:', retryError instanceof Error ? retryError.message : retryError)
+    })
+  }
 }
 
 // CLI authentication must be checked with checkClaudeAuthentication(), never inferred from files.

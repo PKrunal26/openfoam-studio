@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_MODEL, MODEL_OPTIONS, describeCredentialError, getActiveModel, getActiveProvider, getConfigPath, getProviderKey, readConfig, removeProviderKeys, setCredentialStore, writeConfig } from '../../core/setup/appConfig.js'
+import { DEFAULT_MODEL, MODEL_OPTIONS, describeCredentialError, initializeCredentialStore, getActiveModel, getActiveProvider, getConfigPath, getProviderKey, readConfig, removeProviderKeys, setCredentialStore, writeConfig } from '../../core/setup/appConfig.js'
 
 let directory: string
 beforeEach(() => {
@@ -80,5 +80,22 @@ describe('configuration durability and credentials', () => {
     expect(MODEL_OPTIONS.anthropic?.map((m) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])
     expect(MODEL_OPTIONS.anthropic?.some((m) => /access required/i.test(m.label))).toBe(false)
     expect(MODEL_OPTIONS['claude-cli']?.map((m) => m.id)).toEqual(['sonnet', 'opus', 'haiku'])
+  })
+  it('starts without keys while the keychain prompt is open, then picks them up once it answers', async () => {
+    vi.stubEnv('OFS_CREDENTIAL_IPC', '1')
+    const sent: Array<{ id: string; action: string }> = []
+    const original = process.send
+    process.send = ((message: { id: string; action: string }) => { sent.push(message); return true }) as typeof process.send
+    try {
+      await expect(initializeCredentialStore({ timeoutMs: 20, retryTimeoutMs: 5_000 })).resolves.toBeUndefined()
+      expect(readConfig().apiKeys ?? {}).toEqual({})
+      await expect(writeConfig({ llmProvider: 'claude-cli', llmModel: 'sonnet' })).resolves.toBeUndefined()
+      await expect(writeConfig({ llmProvider: 'openai', apiKeys: { openai: 'new' } })).rejects.toThrow(/Keychain/)
+      const retry = sent[sent.length - 1]!
+      expect(retry.action).toBe('load')
+      process.emit('message', { type: 'ofs-credentials-reply', id: retry.id, keys: { openai: 'stored' } }, undefined)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(getProviderKey('openai')).toBe('stored')
+    } finally { process.send = original }
   })
 })

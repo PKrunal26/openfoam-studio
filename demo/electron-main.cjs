@@ -187,6 +187,12 @@ function startServer() {
     },
   })
 
+  // A keychain prompt can hold this handler past the server's timeout; a reply to a server
+  // that has since exited must not raise EPIPE (that surfaced as a startup error).
+  const sendToServer = (payload) => {
+    if (!serverProc?.connected) return
+    try { serverProc.send(payload) } catch (err) { console.error('[electron] Credential reply not delivered:', err.message) }
+  }
   serverProc.on('message', message => {
     if (!message || message.type !== 'ofs-credentials' || typeof message.id !== 'string') return
     const reply = { type: 'ofs-credentials-reply', id: message.id }
@@ -197,12 +203,20 @@ function startServer() {
       // server gives up after 5 s.
       if (message.action === 'load' && !fs.existsSync(file)) {
         reply.keys = {}
-        serverProc?.send(reply)
+        sendToServer(reply)
+        return
+      }
+      // No keys to keep (CLI logins): remove the file rather than encrypt "{}", so later
+      // launches never need the keychain.
+      if (message.action === 'save' && message.keys && typeof message.keys === 'object' && Object.keys(message.keys).length === 0) {
+        fs.rmSync(file, { force: true })
+        sendToServer(reply)
         return
       }
       if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend?.() === 'basic_text') throw new Error('OS credential encryption is unavailable. Unlock the system keychain and relaunch.')
       if (message.action === 'load') {
         reply.keys = fs.existsSync(file) ? JSON.parse(safeStorage.decryptString(fs.readFileSync(file))) : {}
+        if (Object.keys(reply.keys).length === 0) fs.rmSync(file, { force: true })
       } else if (message.action === 'save') {
         if (!message.keys || typeof message.keys !== 'object') throw new Error('Invalid credential payload')
         for (const [provider, key] of Object.entries(message.keys)) {
@@ -217,7 +231,7 @@ function startServer() {
         finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary) }
       } else throw new Error('Unknown credential operation')
     } catch (err) { reply.error = err.message }
-    serverProc?.send(reply)
+    sendToServer(reply)
   })
   let stderr = ''
   serverProc.stdout.on('data', (chunk) => {
