@@ -95,11 +95,32 @@ export function classifyVtkFile(relPath: string): VtkFileInfo {
   return { kind: 'other', time: null, patchName: null }
 }
 
-export function buildVtkSeries(relPaths: string[]): VtkSeries {
+/**
+ * ESI foamToVTK ignores `-useTimeName` and names files by write index; it records the
+ * index → time map in `VTK/<case>.vtk.series` (`{ files: [{ name: "_20", time: 0.1 }] }`).
+ */
+export function readSeriesTimes(text: string): Map<number, number> {
+  const map = new Map<number, number>()
+  let parsed: unknown
+  try { parsed = JSON.parse(text) } catch { return map }
+  const files = (parsed as { files?: unknown })?.files
+  if (!Array.isArray(files)) return map
+  for (const entry of files) {
+    const name = (entry as { name?: unknown })?.name
+    const time = (entry as { time?: unknown })?.time
+    const index = typeof name === 'string' ? /_(\d+)$/.exec(name)?.[1] : undefined
+    if (index !== undefined && typeof time === 'number' && Number.isFinite(time)) map.set(Number(index), time)
+  }
+  return map
+}
+
+/** Group files by time. `indexToTime` (from readSeriesTimes) turns ESI write indices into times. */
+export function buildVtkSeries(relPaths: string[], indexToTime?: Map<number, number>): VtkSeries {
   const byTime = new Map<number, VtkSeriesStep>()
 
   for (const relPath of relPaths) {
     const info = classifyVtkFile(relPath)
+    if (info.time != null && indexToTime?.size) info.time = indexToTime.get(info.time) ?? info.time
     if (info.time == null) continue
     if (info.kind !== 'internalMesh' && info.kind !== 'patch') continue
     let step = byTime.get(info.time)

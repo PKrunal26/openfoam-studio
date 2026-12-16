@@ -53,6 +53,7 @@ describe('esiCommandFor', () => {
     const dir = caseWithApplication('simpleFoam')
     const { args } = esiCommandFor('foamToVTK', ['-case', '/cavity', '-ascii'], dir)
     expect(args).toContain('-legacy')
+    expect(esiCommandFor('foamToVTK', ['-case', '/cavity', '-useTimeName'], dir).args).not.toContain('-useTimeName')
     expect(args.slice(0, 2)).toEqual(['-case', dir])
   })
 

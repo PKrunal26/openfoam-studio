@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classifyVtkFile, buildVtkSeries } from '../../../core/postprocess/vtkSeries'
+import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../../../core/postprocess/vtkSeries'
 
 describe('classifyVtkFile — OpenFOAM Foundation legacy layout', () => {
   it('internal mesh at integer and fractional times', () => {
@@ -44,6 +44,21 @@ describe('classifyVtkFile — ESI legacy layout (foamToVTK -legacy)', () => {
   it('reads <case>_<time>/boundary/<patch>.vtk as a patch at that time', () => {
     expect(classifyVtkFile('case_0.5/boundary/movingWall.vtk')).toEqual({ kind: 'patch', time: 0.5, patchName: 'movingWall' })
     expect(classifyVtkFile('case_0.5.vtk')).toMatchObject({ kind: 'internalMesh', time: 0.5 })
+  })
+})
+
+describe('ESI write-index names (foamToVTK ignores -useTimeName)', () => {
+  const series = JSON.stringify({ 'file-series-version': '1.0', files: [{ name: '_0', time: 0 }, { name: '_20', time: 0.1 }, { name: 'case_1780', time: 8.9 }] })
+
+  it('reads index → time from a .vtk.series file and ignores junk', () => {
+    expect([...readSeriesTimes(series)]).toEqual([[0, 0], [20, 0.1], [1780, 8.9]])
+    expect(readSeriesTimes('not json').size).toBe(0)
+  })
+
+  it('places files at their real times when given the map', () => {
+    const result = buildVtkSeries(['case_20.vtk', 'movingWall/movingWall_20.vtk', 'case_1780.vtk'], readSeriesTimes(series))
+    expect(result.times).toEqual([0.1, 8.9])
+    expect(result.steps[0]).toMatchObject({ time: 0.1, internal: 'case_20.vtk', patches: { movingWall: 'movingWall/movingWall_20.vtk' } })
   })
 })
 

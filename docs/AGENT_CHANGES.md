@@ -994,3 +994,28 @@ Use one entry per work session.
     "ESI OpenFOAM v2606", created the project from the ESI starter, and routed blockMesh
     and checkMesh through the launcher with the real case path.
   - Not yet run against real OpenFOAM: OpenFOAM.app is not installed on this Mac.
+
+## 2026-12-16 — Native ESI P2: first real solve
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: With the user's go-ahead, installed OpenFOAM v2606 via Homebrew (cask
+  `gerlero/openfoam/openfoam`, OpenFOAM.app 2.3.0) and ran the ESI cavity for real.
+  - ESI foamToVTK ignores `-useTimeName` and names files by write index. It writes
+    `VTK/<case>.vtk.series` with the index → time map.
+  - The native engine now drops `-useTimeName`.
+  - New `readSeriesTimes` reads the series file. The VTK manifest remaps file times with it,
+    so the Fields slider shows real times (0–10 s).
+  - Correction: ESI legacy patch files use the same `<patch>/<patch>_<n>.vtk` layout as
+    Foundation. The `boundary/` branch added earlier is kept, but it was not observed in
+    practice.
+- Files: `core/postprocess/vtkSeries.ts`, `core/engine/nativeEsi.ts`, `demo/server.ts`,
+  `tests/unit/postprocess/vtkSeries.test.ts`, `tests/unit/engine/nativeEsi.test.ts`,
+  `docs/TODO.md`
+- Verification:
+  - New tests were written first and seen failing; unit suite 447/447; typecheck clean.
+  - Ran the cavity by hand: blockMesh, checkMesh ("Mesh OK"), icoFoam to End, foamToVTK;
+    all exit 0.
+  - In the app (dev server, `OFS_ENGINE=native`): the Lid-driven cavity scenario ran and
+    the run record shows success, mesh checked, solver completed, finite fields and final
+    time 10 = endTime.
+  - Fields showed U magnitude at t = 10 s (101 steps). Convergence plotted Ux/Uy/p.

@@ -17,7 +17,7 @@ import { runClaudeAgent } from '../core/agent/ClaudeAgentRunner.js'
 import { runCodexAgent } from '../core/agent/CodexAgentRunner.js'
 import { repairHealthChecks, runHealthChecks } from '../core/health.js'
 import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMAGE } from '../core/docker/CommandRunner.js'
-import { classifyVtkFile, buildVtkSeries } from '../core/postprocess/vtkSeries.js'
+import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postprocess/vtkSeries.js'
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
@@ -1361,12 +1361,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const requestedRun = url.searchParams.get('runId')
     const run = selectedRun(projectId, requestedRun)
     const vtkDir = path.join(resultsCaseDir(projectId, requestedRun), 'VTK')
+    // ESI names legacy files by write index; its .vtk.series maps indices to times.
+    let indexToTime = new Map<number, number>()
+    try {
+      const seriesFile = fs.readdirSync(vtkDir).find(name => name.endsWith('.vtk.series'))
+      if (seriesFile) indexToTime = readSeriesTimes(fs.readFileSync(path.join(vtkDir, seriesFile), 'utf8'))
+    } catch { /* no VTK folder yet */ }
     const entries = getAllFiles(vtkDir).filter(file => ['.vtu', '.vtp', '.vtm', '.vtk'].includes(path.extname(file.relPath).toLowerCase())).map(file => {
       const info = classifyVtkFile(file.relPath)
+      if (info.time != null) info.time = indexToTime.get(info.time) ?? info.time
       return { relPath: file.relPath, size: fs.statSync(file.path).size, ext: path.extname(file.relPath).toLowerCase(), time: info.time, kind: info.kind, patchName: info.patchName }
     }).sort((a, b) => (a.time ?? -1) - (b.time ?? -1) || a.relPath.localeCompare(b.relPath))
     const currentRevision = caseRevision(projectCaseDir(projectId))
-    respondJSON(res, 200, { files: entries, series: buildVtkSeries(entries.map(entry => entry.relPath)), runId: run?.id ?? null,
+    respondJSON(res, 200, { files: entries, series: buildVtkSeries(entries.map(entry => entry.relPath), indexToTime), runId: run?.id ?? null,
       inputRevision: run?.inputRevision ?? null, currentRevision, stale: !!run && run.inputRevision !== currentRevision, validation: run?.validation ?? null,
     })
     return

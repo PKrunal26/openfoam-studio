@@ -80,7 +80,12 @@ export function esiCommandFor(command: string, args: string[], caseDir: string):
   const out = [...args]
   const caseAt = out.indexOf('-case')
   if (caseAt >= 0) out[caseAt + 1] = caseDir
-  if (resolved === 'foamToVTK' && !out.includes('-legacy')) out.push('-legacy')
+  if (resolved === 'foamToVTK') {
+    // ESI ignores -useTimeName (it warns); times come from VTK/<case>.vtk.series instead.
+    const named = out.indexOf('-useTimeName')
+    if (named >= 0) out.splice(named, 1)
+    if (!out.includes('-legacy')) out.push('-legacy')
+  }
   return { command: resolved, args: out }
 }
 

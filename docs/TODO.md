@@ -23,7 +23,8 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `in-progress` · P1 DMG
 - `pending` · Manifold CSG (holes actually cut, STL export) — moved to P3 with the mesher
 - `done` · P2 native ESI engine wired: `OFS_ENGINE=native|auto` runs allowlisted commands through `OpenFOAM-vNNNN.app/Contents/Resources/etc/openfoam`; ESI icoFoam cavity starter; preview builds use `auto`
-- `pending` · P2 real solve check: needs OpenFOAM.app (gerlero/openfoam-app v2.3.0, OpenFOAM v2606) installed on this Mac; verify ESI foamToVTK `-legacy` layout against the Results parser
+- `done` · P2 real solve: OpenFOAM v2606 (brew `gerlero/openfoam/openfoam`) runs the ESI cavity end to end in the app; Fields, Convergence and run checks pass
+- `pending` · Log headers still print the pipeline name (`foamRun -case /cavity`) rather than the translated ESI command (`icoFoam -case <folder>`)
 - `pending` · P3 case compiler + snappyHexMesh + simpleFoam on the user's shape
 - `pending` · P4 Windows; P5 heat/mixing, parts, STEP, AI on the Case Model; P6 more solvers
 
