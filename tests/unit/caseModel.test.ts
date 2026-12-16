@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { SCENARIOS, createCaseModel, parseCaseModel, reynoldsNumber, validateCaseModel } from '../../core/caseModel/caseModel.js'
 
 describe('Case Model', () => {
-  it('offers the phase-1 scenarios', () => {
-    expect(SCENARIOS.map((s) => s.id)).toEqual(['external-aero', 'pipe-flow', 'teaching-cavity'])
+  it('offers the phase-1 scenarios plus the phase-6 dam break', () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual(['external-aero', 'pipe-flow', 'teaching-cavity', 'dam-break'])
   })
 
   it('creates a valid model for every scenario', () => {
