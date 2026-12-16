@@ -1151,3 +1151,5 @@ Use one entry per work session.
   compares such a case with fresh compiler output; if the project already has runs and the
   files differ, it treats them as edited too (the user's pipe project was in this state).
   One more test; unit suite 499/499; typecheck clean.
+- Verified in the installed app: pipe project re-meshed with the assistant's 3-block S-bend
+  (1,024 cells, Mesh OK); log says it ran the edited files instead of recompiling.
