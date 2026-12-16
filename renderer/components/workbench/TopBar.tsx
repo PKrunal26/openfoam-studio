@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Download, LifeBuoy, MessageSquare, Save, Settings } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, LifeBuoy, MessageSquare, PanelLeft, Save, Settings } from 'lucide-react'
+import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 import { Button, IconButton, Mark, Spinner, ViridisBand } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 import { PreviewBadge } from '@/components/ui/PreviewBadge'
@@ -45,6 +46,8 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
   assistantOpen: boolean
   onToggleAssistant: () => void
 }) {
+  const inspectorOpen = useWorkbenchStore((s) => s.inspectorOpen)
+  const toggleInspector = useWorkbenchStore((s) => s.toggleInspector)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
   const [busy, setBusy] = useState(false)
@@ -62,6 +65,8 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
       <div className="flex h-[52px] items-center gap-3 border-b pl-4 pr-2 text-[13px]">
         <span className="titlebar-inset titlebar-inset--start" aria-hidden />
         <button type="button" className="-ml-[5px] flex h-9 w-9 shrink-0 items-center justify-center transition-colors hover:bg-wash" onClick={onHome} title="All projects" aria-label="All projects"><Mark size={26} /></button>
+        <IconButton label={inspectorOpen ? 'Hide the side panel' : 'Show the side panel'} aria-pressed={inspectorOpen} onClick={toggleInspector}
+          className={inspectorOpen ? 'bg-wash text-ink' : 'text-ink-3'}><PanelLeft size={16} /></IconButton>
         <nav className="flex min-w-0 items-center gap-2" aria-label="Breadcrumb">
           <button type="button" className="shrink-0 text-ink-3 transition-colors hover:text-ink" onClick={onHome}>Projects</button>
           <ChevronRight size={13} className="shrink-0 text-ink-3" />

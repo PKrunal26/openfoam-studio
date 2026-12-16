@@ -56,7 +56,7 @@ Routing is a hash router (`renderer/lib/router.ts`): `#/` is the project grid,
 |------|------|
 | `TopBar.tsx` | Breadcrumb with inline rename, solver tag, status, Save N files, Export menu (project / support bundle), settings, assistant toggle |
 | `Sidebar.tsx` | Geometry, Setup (derived items from `hooks/useSetup.ts`, which re-reads the dictionaries whenever its store does not hold them for the current file list; a read error shows with Retry; yellow mark on changed fields), Case files, Runs (status block, duration, live progress bar; mesh-only runs are numbered Mesh N, solves Run N); Run / Save and run / Stop button, Generate mesh (outline, hidden while stopping) and a one-line readiness note |
-| `Frame.tsx` | The Inspector column shell. A collapse button (and ⌘\ / Ctrl+\, wired in `Workbench.tsx`) folds it to a 40 px rail; `useWorkbenchStore.inspectorOpen` keeps the choice in localStorage across projects |
+| `Frame.tsx` | The Inspector column shell. It hides entirely, like the assistant panel: header button, the top-bar panel toggle beside the Mark, or ⌘\ / Ctrl+\ (wired in `Workbench.tsx`); `useWorkbenchStore.inspectorOpen` keeps the choice in localStorage across projects |
 | `CaseModelView.tsx` | Case Model forms in the Inspector (`Block`, `Readout`, `Segmented`, mono inputs that commit on blur/Enter), read-only `project.json` in Main; edits go through `store/useCaseModelStore.ts` (debounced save) |
 | `GeometryStudio.tsx` + `ShapeViewport.tsx` | Shape builder: parts list and exact-value inspector; three.js viewport (z up, flow +x) with move/turn/size gizmo and the auto-sized wind tunnel |
 | `LearnView.tsx` | Placeholder lesson list (phase 5) |

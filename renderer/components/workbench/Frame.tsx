@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { PanelLeftClose, X } from 'lucide-react'
 import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 
 const SHORTCUT = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘\\' : 'Ctrl+\\'
 
 /**
  * The Inspector column: eyebrow, title, scrolling body, optional mono footer.
- * It collapses to a 40 px rail (button, or ⌘\ / Ctrl+\); the choice is kept across projects.
+ * Hidden entirely when closed (header button, top-bar toggle, or ⌘\ / Ctrl+\), like the
+ * assistant panel; the choice is kept across projects.
  */
 export function Frame({ eyebrow, title, onClose, action, children, footer, width = 312 }: {
   eyebrow: string
@@ -20,20 +21,7 @@ export function Frame({ eyebrow, title, onClose, action, children, footer, width
   const open = useWorkbenchStore((s) => s.inspectorOpen)
   const toggle = useWorkbenchStore((s) => s.toggleInspector)
 
-  if (!open) {
-    return (
-      <aside className="flex h-full w-10 shrink-0 flex-col items-center border-r bg-paper pt-3" aria-label={`${title} (collapsed)`}>
-        <button type="button" aria-label={`Show ${title}`} title={`Show ${title} (${SHORTCUT})`} onClick={toggle}
-          className="flex h-8 w-8 items-center justify-center text-ink-3 hover:bg-wash hover:text-ink">
-          <PanelLeftOpen size={16} />
-        </button>
-        <button type="button" onClick={toggle} title={`Show ${title}`}
-          className="mt-3 min-h-0 flex-1 px-2 text-ink-3 hover:text-ink [writing-mode:vertical-rl]">
-          <span className="t-eyebrow">{title}</span>
-        </button>
-      </aside>
-    )
-  }
+  if (!open) return null
 
   return (
     <aside className="flex h-full shrink-0 flex-col border-r bg-paper" style={{ width }} aria-label={title}>

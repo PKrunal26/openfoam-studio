@@ -951,3 +951,12 @@ Use one entry per work session.
 - Verification: the toggle test was written first and seen failing; unit suite 433/433;
   typecheck clean. Checked Home, Case Model, Shape builder (collapsed and open) and Learn in
   the browser at 1440×900.
+
+## 2026-12-16 — Side panel hides fully, like the assistant
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: The user wanted the Inspector column to go away completely, not fold to a rail.
+  When `inspectorOpen` is false, `Frame` now renders nothing. A panel toggle next to the Mark
+  in the top bar brings the column back; ⌘\ / Ctrl+\ and the header button still work.
+- Files: `renderer/components/workbench/{Frame,TopBar}.tsx`, `docs/UI_SPEC.md`, `docs/AGENT_CHANGES.md`
+- Verification: renderer tests 96/96, typecheck clean, toggled in the browser on a run's Fields view.
