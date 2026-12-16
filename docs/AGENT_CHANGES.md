@@ -774,3 +774,9 @@ Use one entry per work session.
 - AWS account changes (user-approved), all read back after setting: S3 account-wide Block Public Access (all four on); in ap-south-1: EBS encryption by default on, snapshot block public access `block-all-sharing`, IMDSv2 required by default (AMI sharing was already `block-new-sharing`). The account had no S3 buckets, snapshots or AMIs, so nothing could break.
 - Not changed: the Docker-socket design (no cheap fix; contained on the throwaway demo server).
 - Verification: unit suite 397/397; `tsc -p tsconfig.classroom.json` clean; `validate-template` OK; boot script and `deploy.sh` pass `bash -n`. The running Mac server still uses the old build until `host-mac.sh` is restarted.
+
+## 2026-12-16: AWS demo deployed
+
+- Pushed `51a7b13` to `claude/lucid-dirac-c6a6ct` (left out the untracked `docs/aws-activate-application.md`, a private application draft). `deploy.sh` wrote the three `/ofs-demo/*` SecureStrings and created stack `ofs-demo`; first server (spot c6a.large) built, passed `/healthz` and joined tunnel `ofs-classroom`. Mac `host-mac.sh` stopped; `/api/session` then returned class name "OpenFOAM Studio demo" on every request, wrong class code still 403.
+- Checked on the server through Session Manager: class code and tunnel token absent from `/var/log/ofs-boot.log` and `cloud-init-output.log`; `/etc/ofs` 700 and env files 600, root; app on 127.0.0.1:8080 only (sshd listens but the security group has no inbound rules and there is no key pair).
+- Worker `ofs-demo-gate` deployed. Real-world check: a spot interruption at 10:18Z (rebalance recommendation, replacement launched first) took the first server; the site answered 503 with the "Demo is starting" page and the API JSON message until the replacement (m5a.large, ap-south-1c) connected ~3 min later. Then `wrangler logout`.

@@ -16,7 +16,8 @@
 - `done` · Visual redesign with its own identity (viridis block system, new type, flat layout, custom controls, run tabs); see AGENT_CHANGES 2026-11-16.
 - `pending` · Read-only preview on `openfoamstudio.online`: enable GitHub Pages (Source: GitHub Actions), allow the branch in the `github-pages` environment, set the custom domain and the Porkbun DNS records (docs/CLASSROOM.md); then confirm the `Classroom preview site` workflow deploys.
 - `done` · On the Mac mini: `openfoamstudio.online` on Cloudflare, `host-mac.sh` serving through tunnel `ofs-classroom`. Down 2026-12-12 to 12-16 after a reboot (nothing auto-restarts it); restarted 2026-12-16.
-- `pending` · Demo host on AWS spot (`classroom/deploy/aws-demo/`, written and validated 2026-12-16, not deployed): push classroom changes to the branch, run `deploy.sh`, deploy the Worker, confirm a real boot, then stop the Mac host.
+- `done` · Demo host on AWS spot: stack `ofs-demo` (ap-south-1) deployed 2026-12-16 at `51a7b13`, Worker `ofs-demo-gate` on `openfoamstudio.online/*`, Mac host stopped. A real spot interruption 5 min after launch was replaced in ~3 min with the "starting up" page shown meanwhile.
+- `pending` · Watch spot interruptions for a week; if frequent, switch the group to on-demand c6a.large (~$45/month at 15.5 h/day).
 - `pending` · Deploy to the course server (AWS EC2 or similar) with a real class code, instructor code and domain; follow docs/CLASSROOM.md.
 - `pending` · Confirm the tutorial list with the instructor; add or adapt cases under `classroom/tutorials/` as needed.
 - `pending` · Optional: AI helper panel behind an instructor-provided key; snappyHexMesh/CAD geometries; binary VTK for larger meshes.
