@@ -41,6 +41,12 @@ export interface StreamingState {
   thinking: string // current heartbeat / stage label
   elapsed: number // seconds since start
   filesWritten: string[] // case-relative paths streamed so far
+  /**
+   * Files the assistant has written into the staged case this turn, not yet
+   * applied (applied after validation, at `done`). Path → text, or null when
+   * the file is too large to stream.
+   */
+  drafts: Record<string, string | null>
   error: string | null
   /** Agent-loop step history. Empty for legacy single-pass generation. */
   agentSteps: AgentStep[]
@@ -115,6 +121,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         thinking: '',
         elapsed: 0,
         filesWritten: [],
+        drafts: {},
         error: null,
         agentSteps: [],
         pendingToolCalls: [],
@@ -137,6 +144,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 elapsed: e.elapsed ?? s.streaming.elapsed,
               },
             }
+          }
+          if (e.type === 'draft-file') {
+            return { streaming: { ...s.streaming, drafts: { ...s.streaming.drafts, [e.path]: e.content ?? null } } }
           }
           if (e.type === 'file') {
             if (s.streaming.filesWritten.includes(e.path)) return s

@@ -23,6 +23,8 @@ export type AgentEvent =
   | { type: 'tool-result'; id: string; tool: string; ok: boolean; preview?: string; durationMs: number }
   | { type: 'file'; path: string; size: number }
   | { type: 'finish'; summary: string }
+  /** What the agent is doing right now, for a turn that has not produced a message yet. */
+  | { type: 'status'; message: string }
 
 export interface MakeToolsOptions {
   /** Absolute path to the project's case/ directory. */

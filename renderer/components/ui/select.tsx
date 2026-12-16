@@ -83,7 +83,7 @@ export function Select({
     const el = triggerRef.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    const menuHeight = Math.min(items.length * 26 + 8, 240)
+    const menuHeight = Math.min(items.length * 34 + 8, 300)
     const up = r.bottom + menuHeight + 8 > window.innerHeight && r.top > menuHeight
     setPos({
       top: up ? r.top - menuHeight - 4 : r.bottom + 4,
@@ -162,17 +162,17 @@ export function Select({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
         className={cn(
-          'flex w-full min-w-0 cursor-pointer items-center justify-between gap-1 rounded-md border border-border/80 bg-background text-left text-foreground outline-none transition-colors',
-          'hover:border-border focus:border-ring focus:ring-1 focus:ring-ring/30',
-          'disabled:cursor-not-allowed disabled:opacity-40',
-          size === 'sm' ? 'h-6 pl-1.5 pr-1 text-[11px]' : 'h-8 pl-2.5 pr-1.5 text-sm',
+          'flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 border bg-paper text-left text-ink outline-none transition-colors',
+          open ? 'border-primary' : 'border-line-strong hover:border-ink focus-visible:border-primary',
+          'disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong',
+          size === 'sm' ? 'h-7 pl-2 pr-1.5 text-[12.5px]' : 'h-9 pl-2.5 pr-2 text-[13.5px]',
         )}
       >
         <span className="truncate">{selected?.label ?? value ?? ''}</span>
         <ChevronDown
           className={cn(
-            'shrink-0 text-muted-foreground transition-transform',
-            size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5',
+            'shrink-0 text-ink-3 transition-transform',
+            size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4',
             open && 'rotate-180',
           )}
         />
@@ -184,7 +184,7 @@ export function Select({
             ref={listRef}
             role="listbox"
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width, zIndex: 100 }}
-            className="max-h-60 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            className="pop ofs-pop-in max-h-[300px] overflow-y-auto py-1 text-ink"
           >
             {items.map((item, i) => {
               const isSelected = item.value === value
@@ -197,11 +197,12 @@ export function Select({
                   onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => { e.preventDefault(); commit(i) }}
                   className={cn(
-                    'flex cursor-pointer items-center gap-1.5 rounded-[5px] px-2 py-1 text-xs',
-                    i === active ? 'bg-accent text-accent-foreground' : 'text-foreground/85',
+                    'flex min-h-8 cursor-pointer items-center gap-2 px-2.5 py-1 text-[13px]',
+                    i === active && 'bg-wash',
+                    isSelected && 'font-medium',
                   )}
                 >
-                  <Check className={cn('h-3 w-3 shrink-0', isSelected ? 'opacity-100' : 'opacity-0')} />
+                  <Check strokeWidth={2.5} className={cn('h-3.5 w-3.5 shrink-0 text-primary', isSelected ? 'opacity-100' : 'opacity-0')} />
                   <span className="truncate">{item.label}</span>
                 </div>
               )

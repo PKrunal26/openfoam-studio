@@ -32,6 +32,8 @@ interface EditorState {
   settlePending: (decision: 'save' | 'discard' | 'cancel') => Promise<void>
   setActive: (id: string) => void
   updateContent: (id: string, content: string) => void
+  /** Write form edits into a file buffer without opening it in the editor. */
+  setBuffer: (projectId: string, relPath: string, content: string, savedContent: string) => void
   saveTab: (projectId: string, id: string) => Promise<void>
   saveAll: (projectId: string) => Promise<void>
   reloadFiles: (projectId: string, discardId?: string) => Promise<void>
@@ -85,6 +87,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   }), [id]),
   setActive: (activeId) => set({ activeId }),
   updateContent: (id, content) => set((s) => ({ tabs: s.tabs.map((t) => t.id === id ? { ...t, content, validationError: null, parameterDrafts: undefined } : t) })),
+  setBuffer: (projectId, relPath, content, savedContent) => {
+    const id = `case:${relPath}`
+    set((s) => s.tabs.some((t) => t.id === id)
+      ? { tabs: s.tabs.map((t) => t.id === id ? { ...t, content, validationError: null, parameterDrafts: undefined } : t) }
+      : { tabs: [...s.tabs, { id, instance: ++nextInstance, kind: 'case', projectId, label: relPath.split('/').pop() ?? relPath, relPath, content, savedContent }] })
+  },
   saveTab: async (projectId, id) => {
     const tab = get().tabs.find((t) => t.id === id)
     if (!tab || tab.kind !== 'case' || !tab.relPath || tab.content == null) return

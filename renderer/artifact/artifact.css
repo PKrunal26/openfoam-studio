@@ -1,0 +1,7 @@
+/* The artifact build's Vite root is renderer/artifact, so Tailwind must be told
+   to scan the whole renderer for the classes the Results workspace uses. */
+@import "../styles/globals.css";
+@source "../components";
+@source "../hooks";
+@source "../lib";
+@source "./";

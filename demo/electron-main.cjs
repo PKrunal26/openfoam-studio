@@ -63,33 +63,34 @@ function startupPage(title, message, details = '') {
       display: grid;
       place-items: center;
       padding: 32px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: linear-gradient(180deg, #171717 0%, #101010 100%);
-      color: #f5f5f5;
+      font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #ffffff;
+      color: #0e1518;
     }
+    .band { position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
+    .band span { float: left; width: 20%; height: 3px; }
     main {
-      width: min(720px, 100%);
+      width: min(640px, 100%);
       padding: 28px;
-      border: 1px solid #2f2f2f;
-      border-radius: 16px;
-      background: rgba(28, 28, 28, 0.95);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+      border: 1px solid #e1e7e8;
+      background: #ffffff;
     }
     h1 {
       margin: 0 0 12px;
-      font-size: 28px;
+      font-size: 24px;
+      font-weight: 600;
     }
     p {
       margin: 0;
-      color: #d4d4d4;
+      color: #4b5a5a;
       line-height: 1.55;
     }
     .spinner {
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
       margin-right: 10px;
-      border: 2px solid #3b3b3b;
-      border-top-color: #4ea1ff;
+      border: 2px solid #dfe6e6;
+      border-top-color: #177e7a;
       border-radius: 50%;
       display: inline-block;
       vertical-align: -3px;
@@ -100,11 +101,11 @@ function startupPage(title, message, details = '') {
       padding: 14px;
       overflow: auto;
       white-space: pre-wrap;
-      border-radius: 12px;
-      background: #111;
-      color: #f48771;
-      border: 1px solid #2f2f2f;
-      font-size: 13px;
+      background: #fcebe9;
+      color: #9b2c1f;
+      border-left: 3px solid #c4352b;
+      font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+      font-size: 12.5px;
       line-height: 1.5;
     }
     @keyframes spin {
@@ -113,6 +114,7 @@ function startupPage(title, message, details = '') {
   </style>
 </head>
 <body>
+  <div class="band"><span style="background:#440154"></span><span style="background:#3b528b"></span><span style="background:#21918c"></span><span style="background:#5ec962"></span><span style="background:#fde725"></span></div>
   <main>
     <h1>${safeTitle}</h1>
     <p>${safeMessage}</p>
@@ -289,8 +291,14 @@ app.whenReady().then(async () => {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: '#ffffff',
     title: 'OpenFOAM Studio',
+    // No native title bar: the app header is the drag handle and leaves room for
+    // the window controls (renderer/lib/windowChrome.ts). Its band is 3px and its
+    // row 52px, so the controls sit centred on that row.
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 22 } }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#ffffff', symbolColor: '#0e1518', height: 55 } }),
     show: false,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
   })

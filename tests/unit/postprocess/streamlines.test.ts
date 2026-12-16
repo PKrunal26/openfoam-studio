@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseLegacyVtk, type VtkCells, type VtkDataArray } from '../../../renderer/lib/vtk/legacyVtkParser'
-import { traceStreamlines, makeLineSeeds } from '../../../renderer/lib/vtk/streamlines'
+import { traceStreamlines, makeLineSeeds, inletRake } from '../../../renderer/lib/vtk/streamlines'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const fixture = (rel: string) =>
@@ -120,5 +120,30 @@ describe('traceStreamlines', () => {
     // the primary vortex should carry lines through a decent arc — expect a
     // few hundred integrated points across 5 seeds
     expect(res.points.length / 3).toBeGreaterThan(100)
+  })
+})
+
+describe('inletRake', () => {
+  // A 2D channel inlet: the plane x = -5, y 1..2, one cell thick in z.
+  const inlet = { points: new Float32Array([-5, 1, 0, -5, 2, 0, -5, 2, 0.1, -5, 1, 0.1]) }
+  const outlet = { points: new Float32Array([20, 0, 0, 20, 2, 0, 20, 2, 0.1, 20, 0, 0.1]) }
+
+  it('seeds across the inlet, just inside the domain', () => {
+    const rake = inletRake({ outlet, inlet }, [7.5, 1, 0.05], 25)!
+    expect(rake.p0[0]).toBeCloseTo(-4.75)
+    expect(rake.p1[0]).toBeCloseTo(-4.75)
+    expect(rake.p0[1]).toBeCloseTo(1.1)
+    expect(rake.p1[1]).toBeCloseTo(1.9)
+    expect(rake.p0[2]).toBeCloseTo(0.05)
+    expect(rake.p1[2]).toBeCloseTo(0.05)
+  })
+
+  it('finds the inlet by name, whatever the case', () => {
+    const rake = inletRake({ walls: outlet, mainInflow: inlet }, [7.5, 1, 0.05], 25)!
+    expect(rake.p0[0]).toBeCloseTo(-4.75)
+  })
+
+  it('has no opinion when no patch is an inlet', () => {
+    expect(inletRake({ walls: outlet }, [7.5, 1, 0.05], 25)).toBeNull()
   })
 })

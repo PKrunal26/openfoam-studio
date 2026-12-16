@@ -22,7 +22,7 @@ function renderInline(text: string, keyBase: string): ReactNode[] {
     const key = `${keyBase}-${i++}`
     if (token.startsWith('`')) {
       nodes.push(
-        <code key={key} className="rounded bg-muted/60 px-1 py-px font-mono text-[0.92em]">
+        <code key={key} className="bg-wash px-1 py-px font-mono text-[0.9em] text-ink">
           {token.slice(1, -1)}
         </code>,
       )
@@ -40,7 +40,7 @@ function renderInline(text: string, keyBase: string): ReactNode[] {
           href={href}
           target="_blank"
           rel="noreferrer noopener"
-          className="underline decoration-muted-foreground/60 underline-offset-2 hover:decoration-foreground"
+          className="text-primary-ink underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
         >
           {label}
         </a>,
@@ -123,13 +123,13 @@ function parseBlocks(source: string): Block[] {
 export function Markdown({ text }: { text: string }) {
   const blocks = parseBlocks(text)
   return (
-    <div className="grid gap-1.5">
+    <div className="prose-sheet">
       {blocks.map((b, i) => {
         if (b.kind === 'code') {
           return (
             <pre
               key={i}
-              className="overflow-x-auto rounded-md bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed"
+              className="mb-3 overflow-x-auto border-l-[3px] border-line-strong bg-wash px-3 py-2 font-mono text-[11.5px] leading-relaxed text-ink"
             >
               {b.lines.join('\n')}
             </pre>
@@ -137,7 +137,7 @@ export function Markdown({ text }: { text: string }) {
         }
         if (b.kind === 'h') {
           return (
-            <p key={i} className="mt-1 font-semibold text-foreground">
+            <p key={i} className="t-eyebrow !mb-1.5 mt-4 first:mt-0">
               {renderInline(b.lines[0] ?? '', `h${i}`)}
             </p>
           )
@@ -149,8 +149,8 @@ export function Markdown({ text }: { text: string }) {
               key={i}
               className={
                 b.kind === 'ul'
-                  ? 'ml-4 list-disc space-y-0.5 marker:text-muted-foreground'
-                  : 'ml-4 list-decimal space-y-0.5 marker:text-muted-foreground'
+                  ? 'list-[square] marker:text-v2'
+                  : 'list-decimal marker:font-mono marker:text-ink-3'
               }
             >
               {b.lines.map((item, j) => (

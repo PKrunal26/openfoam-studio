@@ -46,6 +46,19 @@ export function inspectCaseReadiness(caseDir: string): CaseReadiness {
   return { ok: missing.length === 0 && errors.length === 0, solver, missing, errors }
 }
 
+/**
+ * What blockMesh needs: the mesh dictionary and controlDict. Fields, schemes
+ * and physical properties can still be missing. Static mesh defects (a wedge
+ * off its plane) are reported here too.
+ */
+export function inspectMeshReadiness(caseDir: string): { ok: boolean; missing: string[]; errors: string[] } {
+  const missing = ['system/blockMeshDict', 'system/controlDict'].filter(relative => {
+    try { return !fs.statSync(path.join(caseDir, relative)).isFile() } catch { return true }
+  })
+  const errors = missing.length ? [] : lintCaseInputs(caseDir).filter(issue => issue.file === 'system/blockMeshDict').map(issue => `${issue.file} ${issue.message}`)
+  return { ok: missing.length === 0 && errors.length === 0, missing, errors }
+}
+
 export interface CaseValidationResult {
   ok: boolean
   meshChecked: boolean

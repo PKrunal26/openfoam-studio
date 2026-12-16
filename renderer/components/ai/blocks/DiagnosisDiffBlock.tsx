@@ -1,17 +1,17 @@
-import { AlertTriangle, Wrench, Loader2 } from 'lucide-react'
+import { Wrench } from 'lucide-react'
 import { useRunsStore, type DiagnosisResult } from '@/store/useRunsStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useEditorStore, isDirty } from '@/store/useEditorStore'
+import { useWorkbenchStore } from '@/store/useWorkbenchStore'
+import { Button, Spinner } from '@/components/ui/primitives'
 
-interface Props {
-  diagnosis: DiagnosisResult
-}
+const SPECIAL_FIXES = new Set(['ADD_UFINAL', 'HALVE_DELTA_T'])
 
-export function DiagnosisDiffBlock({ diagnosis }: Props) {
+export function DiagnosisDiffBlock({ diagnosis }: { diagnosis: DiagnosisResult }) {
   const project = useProjectStore((s) => s.project)
-  const openCaseFile = useEditorStore((s) => s.openCaseFile)
   const executionAllowed = useProjectStore((s) => s.executionAllowed)
   const dirty = useEditorStore((s) => s.tabs.some(isDirty))
+  const select = useWorkbenchStore((s) => s.select)
   const applying = useRunsStore((s) => s.applying)
   const status = useRunsStore((s) => s.status)
   const applyFix = useRunsStore((s) => s.applyFix)
@@ -21,61 +21,39 @@ export function DiagnosisDiffBlock({ diagnosis }: Props) {
     applyFix(project.id, diagnosis.fix).catch(() => {})
   }
 
-  // Once we successfully re-ran, the store's diagnosis becomes null and this
-  // component unmounts. While running, disable the apply button.
+  // A successful re-run clears the diagnosis and unmounts this block.
   const busy = applying || status === 'running'
 
   return (
-    <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2.5 text-xs">
-      <div className="flex items-center gap-1.5">
-        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-500">
-          Diagnosis · {diagnosis.errorClass}
-        </span>
-      </div>
-      <p className="mt-1 leading-relaxed text-foreground/90">{diagnosis.description}</p>
+    <section className="border-l-[3px] border-warn bg-warn-tint px-3.5 py-3" aria-label="Run diagnosis">
+      <p className="t-eyebrow !text-[#6f4705]">Diagnosis · {diagnosis.errorClass}</p>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink">{diagnosis.description}</p>
 
-      <div className="mt-2 grid gap-1.5">
+      <ul className="mt-3 grid gap-2">
         {diagnosis.fix.map((f, i) => (
-          <div key={i} className="rounded-md border bg-background px-2 py-1.5">
-            <button
-              onClick={() => project && openCaseFile(project.id, f.file)}
-              className="font-mono text-[11px] text-foreground/85 hover:text-foreground hover:underline"
-            >
-              {f.file}
-            </button>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{f.description}</p>
-            {f.oldValue !== f.newValue && f.oldValue !== 'ADD_UFINAL' && f.oldValue !== 'HALVE_DELTA_T' && (
-              <pre className="mt-1 grid gap-0.5 overflow-x-auto rounded-sm bg-muted/30 px-1.5 py-1 font-mono text-[10px]">
-                <span className="text-rose-400">- {f.oldValue}</span>
-                <span className="text-emerald-400">+ {f.newValue}</span>
+          <li key={i} className="border border-line bg-paper px-3 py-2">
+            <button type="button" onClick={() => select({ kind: 'files', path: f.file })} className="font-mono text-[12px] text-ink hover:text-primary-ink hover:underline">{f.file}</button>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">{f.description}</p>
+            {SPECIAL_FIXES.has(f.oldValue) ? (
+              <p className="mt-1 text-[12px] text-ink-3">Applied by the backend when you re-run.</p>
+            ) : f.oldValue !== f.newValue && (
+              <pre className="mt-1.5 grid gap-0.5 overflow-x-auto bg-wash px-2 py-1.5 font-mono text-[11.5px]">
+                <span className="text-bad">- {f.oldValue}</span>
+                <span className="text-[#1c6b39]">+ {f.newValue}</span>
               </pre>
             )}
-            {(f.oldValue === 'ADD_UFINAL' || f.oldValue === 'HALVE_DELTA_T') && (
-              <p className="mt-1 italic text-[10px] text-muted-foreground">
-                Special fix · backend handles the patch
-              </p>
-            )}
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {dirty && <p className="mt-2 text-[11px] text-amber-500">Save or discard your edits before applying recovery changes.</p>}
-      <p className="mt-2 text-[11px] text-muted-foreground">Review all proposed changes and their physics implications before re-running.</p>
-      <div className="mt-2.5 flex items-center justify-end">
-        <button
-          onClick={onApply}
-          disabled={busy || dirty || !executionAllowed}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-        >
-          {busy ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Wrench className="h-3 w-3" />
-          )}
-          {busy ? 'Applying & re-running…' : 'Apply fix and re-run'}
-        </button>
+      {dirty && <p className="mt-2.5 text-[12.5px] text-[#6f4705]">Save or discard your edits before applying recovery changes.</p>}
+      <p className="mt-2.5 text-[12.5px] leading-snug text-ink-3">Review every change and what it means physically before re-running.</p>
+      <div className="mt-3 flex justify-end">
+        <Button variant="primary" size="sm" onClick={onApply} disabled={busy || dirty || !executionAllowed}>
+          {busy ? <Spinner size={13} /> : <Wrench size={13} />}
+          {busy ? 'Applying and re-running' : 'Apply fix and re-run'}
+        </Button>
       </div>
-    </div>
+    </section>
   )
 }

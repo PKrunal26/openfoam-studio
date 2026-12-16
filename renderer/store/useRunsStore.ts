@@ -38,6 +38,8 @@ interface RunsState {
   applying: boolean
   abort: (() => void) | null
   currentRunId: string | null
+  /** What the live run does: the whole pipeline, or meshing only. */
+  runStage: 'all' | 'mesh'
 
   // Historical viewing — when set, LogsTab renders the historical run instead
   // of live state. Only relevant when live status is idle.
@@ -48,7 +50,7 @@ interface RunsState {
   historicalLoading: boolean
   historicalError: string | null
 
-  startRun: (projectId: string) => void
+  startRun: (projectId: string, stage?: 'all' | 'mesh') => void
   cancel: () => void
   applyFix: (projectId: string, fix: FileFix[]) => Promise<void>
   viewHistoricalRun: (projectId: string, run: api.RunRecord) => Promise<void>
@@ -67,6 +69,7 @@ const initial = {
   applying: false,
   abort: null as (() => void) | null,
   currentRunId: null as string | null,
+  runStage: 'all' as 'all' | 'mesh',
   viewing: 'live' as 'live' | 'historical',
   historicalRunId: null as string | null,
   historicalLog: [] as string[],
@@ -78,9 +81,9 @@ const initial = {
 // Caps prevent unbounded array growth during long runs (10k+ log lines would
 // OOM the Electron renderer). The on-disk runs/<runId>.log is the authoritative
 // full log; here we keep only the tail for live display. Trim is amortized:
-// only slice when the array grows past 1.5x the cap, so per-event cost is O(1).
+// only slice when the array grows past 1.5x the cap.
 const MAX_LOG = 5000
-const MAX_RESIDUALS = 2000
+const MAX_RESIDUALS = 30_000 // one point per field per step: ~10k steps of a 3-field case
 const TRIM_THRESHOLD = 1.5
 
 /**
@@ -121,22 +124,83 @@ function reduceRunEvent(state: typeof initial, e: RunEvent): Partial<typeof init
   return {}
 }
 
+type RunStreamState = typeof initial
+
+/**
+ * Reduce a batch of SSE run events. Log lines and residual points are appended
+ * in one copy per batch; any other event first settles what came before it, so
+ * order and status match applying the events one by one.
+ */
+function reduceRunEvents(state: RunStreamState, events: RunEvent[]): RunStreamState {
+  let next = state
+  let lines: string[] = []
+  let points: RunStreamState['residuals'] = []
+  const settle = () => {
+    if (lines.length) {
+      const log = [...next.log, ...lines]
+      next = { ...next, log: log.length > MAX_LOG * TRIM_THRESHOLD ? log.slice(-MAX_LOG) : log }
+      lines = []
+    }
+    if (points.length) {
+      const residuals = [...next.residuals, ...points]
+      next = { ...next, residuals: residuals.length > MAX_RESIDUALS * TRIM_THRESHOLD ? residuals.slice(-MAX_RESIDUALS) : residuals }
+      points = []
+    }
+  }
+  for (const e of events) {
+    if (e.type === 'log') lines.push(e.line)
+    else if (e.type === 'residual') points.push({ field: e.field, iteration: e.iteration, value: e.value })
+    else { settle(); next = { ...next, ...reduceRunEvent(next, e) } }
+  }
+  settle()
+  return next
+}
+
+/**
+ * A solver prints hundreds of lines a second (a 60 s cylinder run: ~34k lines
+ * in under a minute). One store update per line re-rendered the log view for
+ * each and froze the page, so log and residual events wait up to
+ * STREAM_FLUSH_MS and land together. Every other event flushes the queue
+ * first, and so do the stream's close and error paths.
+ */
+const STREAM_FLUSH_MS = 100
+function createRunEventQueue(apply: (events: RunEvent[]) => void) {
+  let queue: RunEvent[] = []
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const flush = () => {
+    if (timer) { clearTimeout(timer); timer = null }
+    if (!queue.length) return
+    const batch = queue
+    queue = []
+    apply(batch)
+  }
+  return {
+    push(e: RunEvent) {
+      queue.push(e)
+      if (e.type === 'log' || e.type === 'residual') timer ??= setTimeout(flush, STREAM_FLUSH_MS)
+      else flush()
+    },
+    flush,
+  }
+}
+
 let requestToken = 0
 let historyToken = 0
 
 export const useRunsStore = create<RunsState>((set, get) => ({
   ...initial,
 
-  startRun: (projectId) => {
+  startRun: (projectId, stage = 'all') => {
     if (get().status === 'running' || get().applying) return
     const token = ++requestToken
-    set({ ...initial, status: 'running', viewing: 'live' })
+    set({ ...initial, status: 'running', viewing: 'live', runStage: stage })
 
+    const queue = createRunEventQueue((events) => { if (token === requestToken) set((s) => reduceRunEvents(s, events)) })
     const handle = streamRun(projectId, {
-      onEvent: (e) => { if (token === requestToken) set((s) => reduceRunEvent(s, e)) },
-      onError: (err) => { if (token === requestToken) set({ status: 'failed', errorMessage: err.message, abort: null }) },
-      onClose: () => { if (token === requestToken) set((s) => s.status === 'running' ? { status: 'failed', errorMessage: 'Connection ended before the run reported completion. Check the log and retry.', abort: null } : { abort: null }) },
-    })
+      onEvent: (e) => { if (token === requestToken) queue.push(e) },
+      onError: (err) => { queue.flush(); if (token === requestToken) set({ status: 'failed', errorMessage: err.message, abort: null }) },
+      onClose: () => { queue.flush(); if (token === requestToken) set((s) => s.status === 'running' ? { status: 'failed', errorMessage: 'Connection ended before the run reported completion. Check the log and retry.', abort: null } : { abort: null }) },
+    }, stage === 'mesh' ? 'mesh' : undefined)
     set({ abort: handle.abort })
   },
 
@@ -158,10 +222,12 @@ export const useRunsStore = create<RunsState>((set, get) => ({
       })
       if (token !== requestToken) return
       set({ applying: false })
+      const queue = createRunEventQueue((events) => { if (token === requestToken) set((s) => reduceRunEvents(s, events)) })
       for await (const evt of iterateSSE(res)) {
         if (token !== requestToken) break
-        set((s) => reduceRunEvent(s, evt as RunEvent))
+        queue.push(evt as RunEvent)
       }
+      queue.flush()
       if (token === requestToken) { void useEditorStore.getState().reloadFiles(projectId); void useProjectStore.getState().refreshFiles() }
       if (token === requestToken) set((s) => s.status === 'running'
         ? { status: 'failed', errorMessage: 'Recovery ended before the server confirmed completion. Review files and logs before retrying.', abort: null, applying: false }

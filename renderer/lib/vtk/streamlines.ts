@@ -25,6 +25,41 @@ export interface StreamlineResult {
 
 type Vec3 = [number, number, number]
 
+/**
+ * Default seed rake for streamlines: across the inlet patch (named like
+ * `inlet` or `inflow`), along its longest side at 10–90 %, moved 1 % of the
+ * domain diagonal inward so the seeds start inside the cells. Null when no
+ * patch is named like an inlet.
+ */
+export function inletRake(
+  patches: Record<string, { points: ArrayLike<number> }>,
+  domainCenter: Vec3,
+  diagonal: number,
+): { p0: Vec3; p1: Vec3 } | null {
+  const name = Object.keys(patches).sort().find((key) => /inlet|inflow/i.test(key))
+  const points = name ? patches[name]!.points : undefined
+  if (!points || points.length < 3) return null
+  const lo: Vec3 = [Infinity, Infinity, Infinity]
+  const hi: Vec3 = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i + 2 < points.length; i += 3) {
+    for (let a = 0; a < 3; a++) {
+      lo[a] = Math.min(lo[a], points[i + a]!)
+      hi[a] = Math.max(hi[a], points[i + a]!)
+    }
+  }
+  const extent = [0, 1, 2].map((a) => hi[a]! - lo[a]!)
+  // Thinnest side is the patch normal; seed along the longest of the other two.
+  const normal = extent.indexOf(Math.min(...extent))
+  const along = [0, 1, 2].filter((a) => a !== normal).reduce((best, a) => (extent[a]! > extent[best]! ? a : best))
+  const center: Vec3 = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]
+  center[normal] += Math.sign(domainCenter[normal] - center[normal]) * 0.01 * diagonal
+  const p0: Vec3 = [...center]
+  const p1: Vec3 = [...center]
+  p0[along] = lo[along] + 0.1 * extent[along]!
+  p1[along] = hi[along] - 0.1 * extent[along]!
+  return { p0, p1 }
+}
+
 /** n seed points evenly spaced on the segment p0→p1 (midpoint when n = 1). */
 export function makeLineSeeds(p0: Vec3, p1: Vec3, n: number): Float32Array {
   const out = new Float32Array(n * 3)

@@ -18,6 +18,8 @@ import vtkScalarBarActor from '@kitware/vtk.js/Rendering/Core/ScalarBarActor'
 import vtkAxesActor from '@kitware/vtk.js/Rendering/Core/AxesActor'
 import vtkOrientationMarkerWidget from '@kitware/vtk.js/Interaction/Widgets/OrientationMarkerWidget'
 import vtkGlyph3DMapper from '@kitware/vtk.js/Rendering/Core/Glyph3DMapper'
+import { legendTextStyles } from './legendStyle'
+import { axisLabelPositions, axisTips, type AxisName } from './axisLabels'
 import vtkArrowSource from '@kitware/vtk.js/Filters/Sources/ArrowSource'
 import vtkCellPicker from '@kitware/vtk.js/Rendering/Core/CellPicker'
 import { colormapPreset } from './colormaps'
@@ -59,7 +61,8 @@ interface EngineItem {
 }
 
 const DARK_BG: [number, number, number] = [0.07, 0.08, 0.1]
-const LIGHT_BG: [number, number, number] = [1, 1, 1]
+// Matches the --wash token so the viewport reads as part of the sheet.
+const LIGHT_BG: [number, number, number] = [0xf4 / 255, 0xf7 / 255, 0xf7 / 255]
 
 /**
  * Mirrors camera movement between two viewports (compare mode). Returns an
@@ -109,12 +112,13 @@ export class ResultsEngine {
   private items = new Map<string, EngineItem>()
   private scalarBar: ReturnType<typeof vtkScalarBarActor.newInstance> | null = null
   private orientationWidget: ReturnType<typeof vtkOrientationMarkerWidget.newInstance> | null = null
+  private axisLabelLayer: { container: HTMLElement; els: Record<AxisName, HTMLSpanElement>; subs: { unsubscribe: () => void }[]; frame: number | null } | null = null
   private detachContextListeners: (() => void) | null = null
   private onContextLost: (() => void) | null = null
 
   init(container: HTMLElement, contextHandlers?: ContextLossHandlers): void {
     if (this.grw) return
-    const grw = vtkGenericRenderWindow.newInstance({ background: [...DARK_BG] })
+    const grw = vtkGenericRenderWindow.newInstance({ background: [...LIGHT_BG] })
     grw.setContainer(container)
     grw.resize()
     this.grw = grw
@@ -138,9 +142,13 @@ export class ResultsEngine {
     widget.setViewportSize(0.13)
     widget.setEnabled(true)
     this.orientationWidget = widget
+    this.initAxisLabels(container, grw)
 
     const scalarBar = vtkScalarBarActor.newInstance()
     scalarBar.setDrawNanAnnotation(false)
+    const legend = legendTextStyles('light')
+    scalarBar.setAxisTextStyle(legend.axis)
+    scalarBar.setTickTextStyle(legend.tick)
     scalarBar.setVisibility(false)
     grw.getRenderer().addActor(scalarBar)
     this.scalarBar = scalarBar
@@ -160,6 +168,12 @@ export class ResultsEngine {
     this.detachContextListeners = null
     this.onContextLost = null
     for (const id of [...this.items.keys()]) this.removeItem(id)
+    if (this.axisLabelLayer) {
+      for (const sub of this.axisLabelLayer.subs) sub.unsubscribe()
+      if (this.axisLabelLayer.frame !== null) cancelAnimationFrame(this.axisLabelLayer.frame)
+      for (const el of Object.values(this.axisLabelLayer.els)) el.remove()
+      this.axisLabelLayer = null
+    }
     if (this.orientationWidget) {
       this.orientationWidget.setEnabled(false)
       this.orientationWidget.delete()
@@ -176,6 +190,63 @@ export class ResultsEngine {
 
   resize(): void {
     this.grw?.resize()
+    this.scheduleAxisLabels()
+  }
+
+  // ── X / Y / Z labels over the orientation marker (AxesActor has no text) ──
+  private initAxisLabels(container: HTMLElement, grw: ReturnType<typeof vtkGenericRenderWindow.newInstance>): void {
+    const make = (label: AxisName) => {
+      const el = document.createElement('span')
+      el.textContent = label
+      el.setAttribute('aria-hidden', 'true')
+      Object.assign(el.style, {
+        position: 'absolute', zIndex: '1', pointerEvents: 'none', userSelect: 'none',
+        transform: 'translate(-50%, -50%)', font: '600 11px "IBM Plex Mono", ui-monospace, monospace',
+        color: legendTextStyles('light').axis.fontColor, display: 'none',
+      })
+      container.appendChild(el)
+      return el
+    }
+    const interactor = grw.getRenderWindow().getInteractor()
+    const update = () => this.scheduleAxisLabels()
+    this.axisLabelLayer = {
+      container,
+      els: { X: make('X'), Y: make('Y'), Z: make('Z') },
+      subs: [grw.getRenderer().getActiveCamera().onModified(update), interactor.onEndAnimation(update)],
+      frame: null,
+    }
+    this.scheduleAxisLabels()
+  }
+
+  private scheduleAxisLabels(): void {
+    const layer = this.axisLabelLayer
+    if (!layer || layer.frame !== null) return
+    // After the marker widget has copied the camera and reset its own view.
+    layer.frame = requestAnimationFrame(() => {
+      layer.frame = null
+      this.placeAxisLabels()
+    })
+  }
+
+  private placeAxisLabels(): void {
+    const layer = this.axisLabelLayer
+    const widget = this.orientationWidget
+    if (!layer || !widget) return
+    const { clientWidth: w, clientHeight: h } = layer.container
+    if (!w || !h) return
+    const marker = widget.getRenderer()
+    const positions = axisLabelPositions(
+      (x, y, z) => marker.worldToNormalizedDisplay(x, y, z, 1) as [number, number, number],
+      axisTips(widget.getActor().getBounds()),
+      w, h,
+    )
+    for (const p of positions) {
+      const el = layer.els[p.label]
+      el.style.display = ''
+      el.style.left = `${p.left}px`
+      el.style.top = `${p.top}px`
+      el.style.opacity = p.behind ? '0.45' : '1'
+    }
   }
 
   render(): void {
@@ -349,10 +420,11 @@ export class ResultsEngine {
     if (!this.grw) return
     const bg = mode === 'dark' ? DARK_BG : LIGHT_BG
     this.grw.getRenderer().setBackground(bg[0], bg[1], bg[2])
-    // Keep the legend legible on both backgrounds.
-    const text = mode === 'dark' ? 'white' : 'black'
-    this.scalarBar?.setAxisTextStyle({ fontColor: text })
-    this.scalarBar?.setTickTextStyle({ fontColor: text })
+    // Keep the legend legible on both backgrounds, in the interface faces.
+    const legend = legendTextStyles(mode)
+    this.scalarBar?.setAxisTextStyle(legend.axis)
+    this.scalarBar?.setTickTextStyle(legend.tick)
+    if (this.axisLabelLayer) for (const el of Object.values(this.axisLabelLayer.els)) el.style.color = legend.axis.fontColor
   }
 
   resetCamera(): void {

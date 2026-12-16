@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Check, X, Loader2 } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Spinner } from '@/components/ui/primitives'
+import { StatusBlock } from '@/components/workbench/icons'
 import type { AgentStep, AgentToolCall } from '@/store/useChatStore'
 import { Markdown } from '../Markdown'
 
@@ -48,48 +50,31 @@ function ToolCallRow({ call }: { call: AgentToolCall }) {
   const args = summarizeArgs(call.tool, call.args)
 
   return (
-    <div className="rounded border border-border/40 bg-background/40 px-2 py-1 text-[11px]">
+    <li className="text-[12.5px]">
       <button
         type="button"
-        className="flex w-full items-center gap-1.5 text-left text-foreground/85"
+        className="flex h-7 w-full items-center gap-2 text-left disabled:cursor-default"
         onClick={() => hasDetail && setOpen((v) => !v)}
         disabled={!hasDetail}
+        aria-expanded={hasDetail ? open : undefined}
       >
-        {call.status === 'running' ? (
-          <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-        ) : call.status === 'ok' ? (
-          <Check className="h-3 w-3 text-emerald-500" />
-        ) : (
-          <X className="h-3 w-3 text-destructive" />
-        )}
-        <span className="font-medium">{label}</span>
-        {args && <span className="truncate text-muted-foreground">{args}</span>}
-        {call.durationMs !== undefined && call.durationMs > 100 && (
-          <span className="ml-auto text-[10px] tabular-nums text-muted-foreground">
-            {(call.durationMs / 1000).toFixed(1)}s
-          </span>
-        )}
-        {hasDetail && (
-          open
-            ? <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            : <ChevronRight className="h-3 w-3 text-muted-foreground" />
-        )}
+        {call.status === 'running' ? <Spinner size={11} className="text-primary-ink" /> : <StatusBlock status={call.status === 'ok' ? 'success' : 'failed'} size={9} />}
+        <span className="shrink-0 text-ink">{label}</span>
+        {args && <span className="min-w-0 truncate font-mono text-[11px] text-ink-3">{args}</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-ink-3">
+          {call.durationMs !== undefined && call.durationMs > 100 && <span className="font-mono text-[11px] tabular-nums">{(call.durationMs / 1000).toFixed(1)}s</span>}
+          {hasDetail && (open ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
+        </span>
       </button>
       {open && hasDetail && (
-        <div className="mt-1 ml-4 space-y-1">
-          {call.preview && (
-            <p className="whitespace-pre-wrap break-words text-[10px] leading-relaxed text-muted-foreground">
-              {call.preview}
-            </p>
-          )}
+        <div className="mb-2 ml-4 space-y-1.5">
+          {call.preview && <p className="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-ink-3">{call.preview}</p>}
           {call.lines && call.lines.length > 0 && (
-            <pre className="max-h-40 overflow-y-auto rounded bg-muted/40 p-1 text-[10px] leading-tight">
-              {call.lines.join('\n')}
-            </pre>
+            <pre className="max-h-40 overflow-y-auto bg-wash px-2 py-1.5 font-mono text-[11px] leading-snug text-ink-2">{call.lines.join('\n')}</pre>
           )}
         </div>
       )}
-    </div>
+    </li>
   )
 }
 
@@ -98,21 +83,12 @@ export function AgentStepsBlock({ steps, pending, finishSummary }: Props) {
   if (allCalls.length === 0 && !finishSummary) return null
 
   return (
-    <div className="rounded-md border border-dashed bg-muted/10 px-2 py-2 text-xs">
-      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        Agent activity
-        <span className="text-muted-foreground/70">· {allCalls.length} step{allCalls.length === 1 ? '' : 's'}</span>
-      </div>
-      <div className="grid gap-1">
-        {allCalls.map((c) => (
-          <ToolCallRow key={c.id} call={c} />
-        ))}
-      </div>
-      {finishSummary && (
-        <div className="mt-2 text-[11px] leading-relaxed text-foreground/85">
-          <Markdown text={finishSummary} />
-        </div>
-      )}
+    <div>
+      <p className="t-eyebrow mb-1">Agent activity · {allCalls.length} {allCalls.length === 1 ? 'step' : 'steps'}</p>
+      <ul className="border-l border-line-strong pl-3">
+        {allCalls.map((c) => <ToolCallRow key={c.id} call={c} />)}
+      </ul>
+      {finishSummary && <div className="mt-3"><Markdown text={finishSummary} /></div>}
     </div>
   )
 }

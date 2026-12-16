@@ -71,7 +71,7 @@ export const useResultsStore = create<ResultsState>((set, get) => ({
   timeIndex: 0,
   playing: false,
   speed: 2,
-  background: 'dark',
+  background: 'light',
   compareEnabled: false,
   compareField: null,
   compareComponent: VECTOR_MAGNITUDE,

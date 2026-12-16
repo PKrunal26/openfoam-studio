@@ -12,6 +12,9 @@ export type GenerateEvent =
   | { type: 'status'; message: string }
   | { type: 'thinking'; message: string; elapsed?: number }
   | { type: 'file'; path: string; content?: string }
+  // A file the assistant wrote into the staged case, not applied yet. Large
+  // files carry `size` instead of `content`.
+  | { type: 'draft-file'; path: string; content?: string; size?: number }
   | { type: 'done'; status?: string }
   | { type: 'error'; message: string }
   // Agent loop events — emitted only for AI-SDK-driven multi-turn generation.
@@ -41,7 +44,9 @@ interface StreamHandle {
 
 export async function* iterateSSE(res: Response): AsyncGenerator<unknown, void, void> {
   if (!res.ok || !res.body) {
-    throw new Error(`SSE request failed: ${res.status} ${res.statusText}`)
+    // The server explains refusals as {"error": "..."}; show that, not the bare status.
+    const reason = res.ok ? null : await res.json().then((body: { error?: unknown }) => (typeof body.error === 'string' ? body.error : null)).catch(() => null)
+    throw new Error(reason ?? `SSE request failed: ${res.status} ${res.statusText}`.trim())
   }
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -120,6 +125,8 @@ export function streamPostprocess(
     onClose?: () => void
   },
   fields?: string[],
+  /** Convert this run's saved snapshot instead of the current case. */
+  runId?: string,
 ): StreamHandle {
   const ctrl = new AbortController()
   ;(async () => {
@@ -127,7 +134,7 @@ export function streamPostprocess(
       const res = await backendFetch(backendUrl(`/api/projects/${projectId}/postprocess`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fields ? { fields } : {}),
+        body: JSON.stringify({ ...(fields ? { fields } : {}), ...(runId ? { runId } : {}) }),
         signal: ctrl.signal,
       })
       for await (const evt of iterateSSE(res)) {
@@ -154,12 +161,15 @@ export function streamRun(
     onError?: (err: Error) => void
     onClose?: () => void
   },
+  /** 'mesh' stops after blockMesh, checkMesh and the mesh export. */
+  stage?: 'mesh',
 ): StreamHandle {
   const ctrl = new AbortController()
   ;(async () => {
     try {
       const res = await backendFetch(backendUrl(`/api/projects/${projectId}/run`), {
         method: 'POST',
+        ...(stage ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage }) } : {}),
         signal: ctrl.signal,
       })
       for await (const evt of iterateSSE(res)) {

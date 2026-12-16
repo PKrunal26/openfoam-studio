@@ -1,0 +1,182 @@
+import type { ReactNode } from 'react'
+import { Box, FileCode, Play, Square } from 'lucide-react'
+import { SECTION_LABELS } from '@/lib/foam/deriveSetup'
+import { retryCaseTexts, type SetupState } from '@/hooks/useSetup'
+import * as api from '@/lib/api'
+import { useEditorStore, isDirty } from '@/store/useEditorStore'
+import { useRunsStore } from '@/store/useRunsStore'
+import { runLabel, useWorkbenchStore, type Selection } from '@/store/useWorkbenchStore'
+import { Button, ChangedMark, Notice, Tag, formatDuration } from '@/components/ui/primitives'
+import { cn } from '@/lib/cn'
+import { ItemIcon, StatusBlock, statusText } from './icons'
+
+export interface RunAction {
+  kind: 'run' | 'stop' | 'busy' | 'disabled'
+  label: string
+  reason?: string
+}
+
+function Group({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="pb-3">
+      <div className="flex h-9 items-end justify-between px-4 pb-1.5">
+        <h2 className="t-eyebrow">{label}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Row({ icon, label, selected, onClick, trailing, indent, title }: {
+  icon?: ReactNode; label: ReactNode; selected?: boolean; onClick: () => void; trailing?: ReactNode; indent?: boolean; title?: string
+}) {
+  return (
+    <div className={cn('group relative flex h-8 items-center', selected ? 'bg-primary-tint' : 'hover:bg-wash')}>
+      {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
+      <button type="button" title={title} aria-current={selected ? 'true' : undefined} onClick={onClick} className={cn('flex h-full min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-[13.5px]', indent ? 'pl-9' : 'pl-4', selected && 'font-medium')}>
+        {icon && <span className={cn('flex w-4 shrink-0 justify-center', selected ? 'text-primary-ink' : 'text-ink-3')}>{icon}</span>}
+        <span className="truncate">{label}</span>
+      </button>
+      {trailing && <span className="flex shrink-0 items-center pr-3">{trailing}</span>}
+    </div>
+  )
+}
+
+function runDetail(run: api.RunRecord): string | null {
+  if (run.status === 'running') return 'Running'
+  if (run.status === 'success' && run.finishedAt) return formatDuration(Date.parse(run.finishedAt) - Date.parse(run.startedAt))
+  if (run.status === 'reference') return null
+  return statusText(run.status)
+}
+
+export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanation, errors }: {
+  setup: SetupState
+  action: RunAction
+  onAction: () => void
+  /** Mesh only (blockMesh + checkMesh + export), offered beside Run. */
+  meshAction?: RunAction
+  onMesh?: () => void
+  explanation?: string
+  errors: string[]
+}) {
+  const selection = useWorkbenchStore((s) => s.selection)
+  const select = useWorkbenchStore((s) => s.select)
+  const runs = useWorkbenchStore((s) => s.runs)
+  const runsError = useWorkbenchStore((s) => s.runsError)
+  const anyDirty = useEditorStore((s) => s.tabs.some(isDirty))
+  const liveRunId = useRunsStore((s) => s.currentRunId)
+  const liveStatus = useRunsStore((s) => s.status)
+  const selectedItem = selection.kind === 'setup' ? selection.itemId : null
+
+  // Mark items by their own fields; a file edit outside the forms shows on Case files.
+  const itemChanged = (fieldIds: string[]) => fieldIds.some((id) => setup.changed.has(id))
+  const fieldIdsOf = (itemId: string) => setup.sections.flatMap((s) => s.items).find((i) => i.id === itemId)?.groups.flatMap((g) => g.fields.map((f) => f.id)) ?? []
+
+  const ordered = [...runs].reverse()
+  const liveMissing = liveStatus === 'running' && liveRunId && !runs.some((run) => run.id === liveRunId)
+
+  const openRun = (run: api.RunRecord) => {
+    if (selection.kind === 'run' && selection.runId === run.id) return
+    const view: Selection = { kind: 'run', runId: run.id, view: run.status === 'success' || run.status === 'reference' ? 'fields' : 'log' }
+    select(view)
+  }
+
+  return (
+    <nav className="flex h-full w-[256px] shrink-0 flex-col border-r bg-paper" aria-label="Case">
+      <div className="min-h-0 flex-1 overflow-y-auto pt-2">
+        <Group label="Geometry">
+          <Row icon={<Box size={15} strokeWidth={1.75} />} label="Mesh and patches" selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
+        </Group>
+
+        <Group label="Setup">
+          {setup.sections.length === 0 && (setup.error && !setup.loading ? (
+            <p className="px-4 pb-1 text-[12.5px] leading-snug text-ink-3">
+              Could not read the case files: {setup.error}.{' '}
+              <button type="button" className="font-medium text-ink underline underline-offset-2" onClick={retryCaseTexts}>Retry</button>
+            </p>
+          ) : (
+            <p className="px-4 pb-1 text-[12.5px] leading-snug text-ink-3">{setup.loading ? 'Reading case files…' : 'No case yet. The assistant writes the case files here.'}</p>
+          ))}
+          {setup.sections.map((section) => {
+            const single = section.items.length === 1 && section.node !== 'boundaryConditions' && section.node !== 'materials'
+            if (single) {
+              const item = section.items[0]!
+              return (
+                <Row
+                  key={section.node} icon={<ItemIcon icon={item.icon} />} label={SECTION_LABELS[section.node]} selected={selectedItem === item.id}
+                  onClick={() => select({ kind: 'setup', itemId: item.id })} trailing={itemChanged(fieldIdsOf(item.id)) && <ChangedMark />}
+                />
+              )
+            }
+            return (
+              <div key={section.node}>
+                <div className="flex h-8 items-center pl-4 text-[13.5px] text-ink-3">{SECTION_LABELS[section.node]}</div>
+                {section.items.map((item) => (
+                  <Row
+                    key={item.id} indent icon={<ItemIcon icon={item.icon} />} label={item.label} selected={selectedItem === item.id}
+                    onClick={() => select({ kind: 'setup', itemId: item.id })} trailing={itemChanged(fieldIdsOf(item.id)) && <ChangedMark />}
+                  />
+                ))}
+              </div>
+            )
+          })}
+          <Row
+            icon={<FileCode size={15} strokeWidth={1.75} />} label="Case files" title="Every OpenFOAM dictionary in the case"
+            selected={selection.kind === 'files'} onClick={() => select({ kind: 'files' })} trailing={anyDirty && <ChangedMark title="Unsaved file edits" />}
+          />
+        </Group>
+
+        <Group label="Runs" action={runs.length > 0 ? <span className="font-mono text-[11px] text-ink-4">{runs.filter((run) => run.status !== 'reference').length}</span> : undefined}>
+          {runsError && <p className="px-4 text-[12.5px] text-bad">{runsError}</p>}
+          {ordered.length === 0 && !liveMissing && <p className="px-4 text-[12.5px] leading-snug text-ink-3">No runs yet.</p>}
+          {ordered.map((run) => {
+            const selected = selection.kind === 'run' && selection.runId === run.id
+            const detail = runDetail(run)
+            const live = run.id === liveRunId && liveStatus === 'running'
+            return (
+              <div key={run.id} className="relative">
+                <Row
+                  icon={<StatusBlock status={live ? 'running' : run.status} size={15} />} selected={selected} onClick={() => openRun(run)}
+                  title={`${run.id} · started ${new Date(run.startedAt).toLocaleString()}`}
+                  label={<span className="flex items-center gap-2">{runLabel(runs, run)}{run.status === 'reference' && <Tag>Data</Tag>}</span>}
+                  trailing={detail && <span className="font-mono text-[11px] text-ink-3">{detail}</span>}
+                />
+                {live && (
+                  <div className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-wash-2">
+                    <div className="ofs-indeterminate h-full w-1/3 bg-primary" />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          {liveMissing && (
+            <div className="relative">
+              <Row icon={<StatusBlock status="running" size={15} />} selected={selection.kind === 'run' && selection.runId === liveRunId} onClick={() => select({ kind: 'run', runId: liveRunId!, view: 'log' })} label="New run" trailing={<span className="font-mono text-[11px] text-ink-3">Starting</span>} />
+              <div className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-wash-2"><div className="ofs-indeterminate h-full w-1/3 bg-primary" /></div>
+            </div>
+          )}
+        </Group>
+      </div>
+
+      <div className="shrink-0 space-y-2.5 border-t p-4">
+        {errors.map((error) => <Notice key={error} tone="error">{error}</Notice>)}
+        {action.kind === 'stop' ? (
+          <Button variant="danger" className="w-full justify-between" onClick={onAction}>{action.label}<Square size={13} className="fill-current" /></Button>
+        ) : (
+          <>
+            <Button variant="primary" className="w-full justify-between" disabled={action.kind !== 'run'} onClick={onAction} title={action.reason}>
+              {action.label}<Play size={14} />
+            </Button>
+            {meshAction && onMesh && (
+              <Button variant="outline" className="w-full justify-between" disabled={meshAction.kind !== 'run'} onClick={onMesh} title={meshAction.reason ?? 'blockMesh and checkMesh only, no solve'}>
+                {meshAction.label}<Box size={14} />
+              </Button>
+            )}
+          </>
+        )}
+        {explanation && <p className="text-[12px] leading-snug text-ink-3">{explanation}</p>}
+      </div>
+    </nav>
+  )
+}

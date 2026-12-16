@@ -21,11 +21,18 @@ export interface RunCommand {
   args: string[]
 }
 
-export function buildRunCommands(caseDir: string): RunCommand[] {
+/** `mesh` stops after meshing: blockMesh, checkMesh and a mesh export for Geometry. */
+export type RunStage = 'all' | 'mesh'
+
+export function buildRunCommands(caseDir: string, options: { stage?: RunStage } = {}): RunCommand[] {
   const commands: RunCommand[] = [
     { cmd: 'blockMesh', args: ['-case', CASE] },
     { cmd: 'checkMesh', args: ['-case', CASE] },
   ]
+  if (options.stage === 'mesh') {
+    commands.push({ cmd: 'foamToVTK', args: ['-case', CASE, '-ascii', '-useTimeName'] })
+    return commands
+  }
 
   // VoF / multiphase cases ship a setFieldsDict to initialise fields (e.g. the
   // dam-break water column). Without running setFields the solver starts from a

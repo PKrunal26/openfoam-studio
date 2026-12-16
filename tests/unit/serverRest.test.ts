@@ -224,6 +224,39 @@ describe('production server REST safety', () => {
     } finally { fs.chmodSync(directory, permissions) }
   })
 
+  it('opens a sign-in terminal only for the two CLIs, behind the session', async () => {
+    expect((await fetch(new URL('/settings/login-terminal', backend.baseURL), json({ provider: 'claude-cli' }))).status).toBe(401)
+    expect((await backend.request('/settings/login-terminal', json({ provider: 'anthropic' }))).status).toBe(400)
+    expect((await backend.request('/settings/login-terminal', json({ provider: 'claude-cli', command: 'rm -rf /' }))).status).toBe(400)
+  })
+
+  it('stores one JPEG thumbnail per project, lists its time, and rejects anything else', async () => {
+    const project = await create('cavity')
+    expect((await backend.request(`/api/projects/${project.id}/thumbnail`)).status).toBe(404)
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7), Buffer.from([0xff, 0xd9])])
+    const put = (dataUrl: string) => backend.request(`/api/projects/${project.id}/thumbnail`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }) })
+    expect((await put('data:text/plain;base64,aGVsbG8=')).status).toBe(400)
+    expect((await put(`data:image/jpeg;base64,${Buffer.from('not a jpeg').toString('base64')}`)).status).toBe(400)
+    expect((await put(`data:image/jpeg;base64,${Buffer.alloc(600 * 1024, 1).toString('base64')}`)).status).toBe(400)
+    expect((await put(`data:image/jpeg;base64,${jpeg.toString('base64')}`)).status).toBe(204)
+    const served = await backend.request(`/api/projects/${project.id}/thumbnail`)
+    expect(served.status).toBe(200)
+    expect(served.headers.get('content-type')).toBe('image/jpeg')
+    expect(Buffer.from(await served.arrayBuffer()).equals(jpeg)).toBe(true)
+    const listed = await (await backend.request('/api/projects')).json() as Array<{ id: string; thumbnailAt?: string }>
+    expect(listed.find(entry => entry.id === project.id)?.thumbnailAt).toMatch(/^\d{4}-\d\d-\d\dT/)
+  })
+
+  it('accepts a mesh-only run and refuses an unknown stage before starting anything', async () => {
+    const project = await create('cavity')
+    const run = (body: unknown) => backend.request(`/api/projects/${project.id}/run`, json(body))
+    const bad = await run({ stage: 'solve-twice' })
+    expect(bad.status).toBe(400)
+    expect(((await bad.json()) as { error: string }).error).toMatch(/stage/)
+    expect((await run({ stage: 'mesh', extra: 1 })).status).toBe(400)
+    expect(await (await backend.request(`/api/projects/${project.id}/runs`)).json()).toEqual([])
+  })
+
   it('deletes into recoverable trash instead of erasing project files', async () => {
     const project = await create('cavity')
     const before = await read(project.id)

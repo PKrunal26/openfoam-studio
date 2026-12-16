@@ -57,6 +57,60 @@ interface CliStreamEvent {
   // For result events
   result?: string
   is_error?: boolean
+  // system/thinking_tokens: running estimate of the open thinking block
+  estimated_tokens?: number
+  // With --include-partial-messages: raw API stream events of the open turn
+  event?: {
+    type: string
+    index?: number
+    content_block?: { type: string; name?: string }
+    delta?: { type: string; partial_json?: string }
+  }
+}
+
+const PROGRESS_VERB: Record<string, string> = { Write: 'Writing', Edit: 'Editing', Read: 'Reading' }
+
+/**
+ * Live progress for a turn that has not finished yet. The CLI only emits an
+ * `assistant` message once a whole turn is done, which for a large case can
+ * be minutes; partial events say what the model is doing meanwhile.
+ */
+function createProgressTracker(caseDir: string, emit: (message: string) => void) {
+  const blocks = new Map<number, { name: string; json: string; announced: boolean }>()
+  let last = ''
+  const say = (message: string) => { if (message !== last) { last = message; emit(message) } }
+  /** Thinking is redacted, but the CLI reports its running token estimate (~1/s). */
+  const thinkingTokens = (estimated: number) => {
+    const hundreds = Math.floor(estimated / 100)
+    if (hundreds < 1) return
+    say(`Thinking through the setup · ${hundreds < 10 ? `${hundreds * 100}` : `${(hundreds / 10).toFixed(1)}k`} tokens`)
+  }
+  const stream = (event: NonNullable<CliStreamEvent['event']>) => {
+    const index = event.index ?? -1
+    if (event.type === 'content_block_start' && event.content_block) {
+      const block = event.content_block
+      if (block.type === 'thinking') say('Thinking through the setup…')
+      else if (block.type === 'text') say('Writing the summary…')
+      else if (block.type === 'tool_use' && block.name) {
+        blocks.set(index, { name: block.name, json: '', announced: false })
+        if (block.name === 'Glob' || block.name === 'Grep') say('Looking through the case files…')
+      }
+      return
+    }
+    if (event.type === 'content_block_delta' && event.delta?.type === 'input_json_delta') {
+      const block = blocks.get(index)
+      if (!block || block.announced || !PROGRESS_VERB[block.name]) return
+      block.json += event.delta.partial_json ?? ''
+      const match = /"file_path"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(block.json)
+      if (!match) return
+      block.announced = true
+      const absolute = match[1]!
+      const relative = path.isAbsolute(absolute) ? path.relative(caseDir, absolute) : absolute
+      const shown = relative.startsWith('..') ? path.basename(absolute) : relative.split(path.sep).join('/')
+      say(`${PROGRESS_VERB[block.name]} ${shown}…`)
+    }
+  }
+  return { stream, thinkingTokens }
 }
 
 const TOOL_NAME_MAP: Record<string, string> = {
@@ -100,8 +154,9 @@ function previewToolResult(content: unknown, max = 300): string {
 
 export async function runClaudeAgent(opts: RunClaudeAgentOptions): Promise<ClaudeAgentResult> {
   const { caseDir, prompt, history, onEvent } = opts
-  const signal = AbortSignal.any([opts.signal ?? new AbortController().signal,
-    AbortSignal.timeout(opts.timeoutMs ?? 10 * 60_000)])
+  const limitMs = opts.timeoutMs ?? 10 * 60_000
+  const deadline = AbortSignal.timeout(limitMs)
+  const signal = AbortSignal.any([opts.signal ?? new AbortController().signal, deadline])
   signal.throwIfAborted()
   const binary = findClaudeBin()
   const safetyArgs = restrictedCliArgs(binary, opts.readOnly ? 'Read,Glob,Grep' : 'Read,Write,Edit,Glob,Grep')
@@ -145,6 +200,7 @@ export async function runClaudeAgent(opts: RunClaudeAgentOptions): Promise<Claud
       '--print',
       '--output-format', 'stream-json',
       '--verbose',
+      '--include-partial-messages',
       ...(model ? ['--model', model] : []),
       ...safetyArgs,
       '--append-system-prompt', AGENT_SYSTEM_PROMPT,
@@ -182,8 +238,13 @@ export async function runClaudeAgent(opts: RunClaudeAgentOptions): Promise<Claud
       else signal.addEventListener('abort', onAbort, { once: true })
     }
 
+    const trackProgress = createProgressTracker(caseDir, (message) => onEvent({ type: 'status', message }))
     const handleEvent = (evt: CliStreamEvent) => {
-      if (evt.type === 'assistant' && evt.message?.content) {
+      if (evt.type === 'stream_event' && evt.event) {
+        trackProgress.stream(evt.event)
+      } else if (evt.type === 'system' && evt.subtype === 'thinking_tokens' && typeof evt.estimated_tokens === 'number') {
+        trackProgress.thinkingTokens(evt.estimated_tokens)
+      } else if (evt.type === 'assistant' && evt.message?.content) {
         let stepHadAction = false
         for (const block of evt.message.content) {
           if (block.type === 'text' && block.text) {
@@ -296,6 +357,13 @@ export async function runClaudeAgent(opts: RunClaudeAgentOptions): Promise<Claud
         flushLines()
       }
 
+      // Our own deadline is a failure the user must see; only the caller's
+      // cancellation (Stop, closed window) is a quiet abort.
+      if (deadline.aborted && !opts.signal?.aborted) {
+        const minutes = Math.round(limitMs / 60_000)
+        reject(new Error(`The assistant did not finish within ${minutes >= 1 ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${Math.round(limitMs / 1000)} seconds`}, so nothing was changed. Try a shorter request, or a faster model in AI settings.`))
+        return
+      }
       if (signal?.aborted) {
         resolve({ finishReason: 'aborted', stepCount, finishSummary, finalText })
         return

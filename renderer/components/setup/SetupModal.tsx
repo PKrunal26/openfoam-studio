@@ -1,6 +1,10 @@
 import { backendFetch } from '@/lib/backendFetch'
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Check, Loader2 } from 'lucide-react'
+import { Copy, Check } from 'lucide-react'
+import { Button, IconButton, Spinner, ViridisBand, Wordmark } from '@/components/ui/primitives'
+import { CliSignIn } from '@/components/settings/CliSignIn'
+import { StatusBlock } from '@/components/workbench/icons'
+import { cn } from '@/lib/cn'
 import * as api from '@/lib/api'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { backendUrl } from '@/lib/backendUrl'
@@ -114,85 +118,85 @@ export function SetupModal({ health, onRecheck, onOpenSettings, onInspect }: Pro
     }
   }
 
+  const explanation = activeCheck.name === 'backend'
+    ? 'The local application server did not answer. Restart the app or the local server, then retry.'
+    : activeCheck.name === 'docker'
+      ? 'Docker is not reachable. Install Docker Desktop if needed, then start it.'
+      : activeCheck.name === 'image'
+        ? 'Download the OpenFOAM image to run simulations. It takes several minutes and needs free disk space.'
+        : 'Sign in to your CLI: codex login for Codex, or claude auth login for Claude Code. Or pick an API provider in AI settings and test the connection there.'
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4 py-6">
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="setup-title" className="w-full max-w-lg rounded-lg border bg-card text-card-foreground shadow-xl">
-        <header className="border-b px-4 py-3">
-          <p className="mb-1 text-[11px] text-muted-foreground">Welcome to OpenFOAM Studio · Public alpha</p>
-          <h2 id="setup-title" className="text-lg font-medium">Prepare your first simulation</h2>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Review editable OpenFOAM cases, run them locally in Docker, and inspect the results. Start with the supported laminar cavity case.</p>
-        </header>
-
-        <div className="px-4 py-4 space-y-4">
-          <ul className="grid gap-2 text-xs" aria-label="Prerequisite checklist">
-            {health.checks.map((check) => <li key={check.name} className="flex justify-between gap-3"><span>{TITLES[check.name]}</span><span className={check.pass ? 'text-emerald-500' : 'text-amber-500'}>{check.pass ? 'Available' : 'Needs attention'}</span></li>)}
+    <div className="fixed inset-0 z-50 grid place-items-center bg-paper px-4 py-6">
+      <div className="app-drag fixed inset-x-0 top-0 h-10"><ViridisBand className="h-[3px]" /></div>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="setup-title" className="grid w-full max-w-[880px] gap-10 md:grid-cols-[1fr_1.15fr]">
+        <section>
+          <Wordmark size="lg" />
+          <p className="t-eyebrow mt-10">Public alpha · setup</p>
+          <h2 id="setup-title" className="t-display mt-3 text-[40px]">Prepare your first simulation.</h2>
+          <p className="mt-4 text-[14.5px] leading-relaxed text-ink-2">Review editable OpenFOAM cases, run them locally in Docker, and inspect the results. Start with the supported laminar cavity.</p>
+          <ul className="mt-8 border-t" aria-label="Prerequisite checklist">
+            {health.checks.map((check) => (
+              <li key={check.name} className={cn('flex h-10 items-center gap-3 border-b text-[13.5px]', check.name === activeCheck.name && 'font-medium')}>
+                <StatusBlock status={check.pass ? 'success' : check.name === activeCheck.name ? 'failed' : 'idle'} size={12} />
+                <span className="min-w-0 flex-1 truncate">{TITLES[check.name]}</span>
+                <span className={cn('font-mono text-[11.5px]', check.pass ? 'text-ink-3' : 'text-bad')}>{check.pass ? 'ready' : 'needs attention'}</span>
+              </li>
+            ))}
           </ul>
-          <h3 className="text-sm font-medium">{TITLES[activeCheck.name]}</h3>
-          <p className="text-sm text-muted-foreground">
-            {activeCheck.name === 'backend'
-              ? 'The local application server did not answer. Restart the application or local server, then retry the connection.'
-              : activeCheck.name === 'docker'
-              ? 'Docker is not reachable. Install Docker Desktop if needed, then start it.'
-              : activeCheck.name === 'image'
-                ? 'Download the OpenFOAM image to run simulations. This may take several minutes and requires free disk space.'
-                : 'Sign into your selected CLI: codex login for Codex, or claude auth login for Claude Code. You can also choose an API provider in Settings. Use the explicit connection test to verify access.'}
-          </p>
+        </section>
 
-          {activeCheck.fix && !activeCheck.commands?.includes(activeCheck.fix) && (
-            <p className="text-sm leading-relaxed text-muted-foreground">{activeCheck.fix}</p>
-          )}
-          {activeCheck.commands?.map(command => (
-            <div key={command} className="flex items-center gap-2 rounded-md border bg-muted px-3 py-2 font-mono text-xs">
-              <code className="min-w-0 flex-1 whitespace-pre-wrap break-all text-muted-foreground">$ {command}</code>
-              <button
-                onClick={() => onCopy(command)}
-                className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-                aria-label={`Copy ${command}`}
-                title="Copy command"
-              >
-                {copyFlash === command ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              </button>
-            </div>
-          ))}
+        <section className="pop flex flex-col self-start p-6">
+          <p className="t-eyebrow">Next step</p>
+          <h3 className="t-title mt-2 text-[22px]">{TITLES[activeCheck.name]}</h3>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-2">{explanation}</p>
+          {activeCheck.fix && !activeCheck.commands?.includes(activeCheck.fix) && <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">{activeCheck.fix}</p>}
 
-          <div className="flex gap-2">
-            <button onClick={onOpenSettings} disabled={busy} className="rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent disabled:opacity-50">
-              AI settings
-            </button>
-            {activeCheck.canAutoFix && activeCheck.name !== 'claude_cli' && activeCheck.name !== 'codex_cli' && (
-              <button
-                onClick={onAutoFix}
-                disabled={busy}
-                className="flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50 hover:bg-primary/90 transition-colors"
-              >
-                {fixing && <Loader2 className="h-3 w-3 animate-spin" />}
-                {fixing ? 'Working…' : activeCheck.name === 'image' ? 'Download OpenFOAM' : 'Start Docker'}
-              </button>
-            )}
-            <button
-              onClick={onManualRecheck}
-              disabled={busy}
-              className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium disabled:opacity-50 hover:bg-accent transition-colors"
-            >
-              {rechecking && <Loader2 className="h-3 w-3 animate-spin" />}
-              {rechecking ? 'Checking…' : 'Retry checks'}
-            </button>
-          </div>
-
-          {fixing && <button className="rounded border px-3 py-1.5 text-xs" onClick={() => abortRef.current?.abort()}>Cancel download / repair</button>}
-          <button className="w-full rounded-md border px-3 py-2 text-xs hover:bg-accent" onClick={() => { abortRef.current?.abort(); onInspect() }}>Continue in inspect mode</button>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">Inspect mode lets you review existing cases and saved results while setup is incomplete. Docker is required to run; a working AI connection is required for the assistant.</p>
-          {fixLog.length > 0 && (
-            <div
-              ref={logRef}
-              className="max-h-40 overflow-y-auto rounded-md bg-muted px-3 py-2 font-mono text-xs text-muted-foreground space-y-0.5"
-            >
-              {fixLog.map((line, i) => (
-                <div key={i}>{line}</div>
+          {activeCheck.commands && activeCheck.commands.length > 0 && (
+            <div className="mt-4 grid gap-1.5">
+              {activeCheck.commands.map((command) => (
+                <div key={command} className="flex items-center gap-2 bg-wash px-3 py-2 font-mono text-[12.5px]">
+                  <code className="min-w-0 flex-1 whitespace-pre-wrap break-all text-ink"><span className="text-ink-4">$ </span>{command}</code>
+                  <IconButton label={`Copy ${command}`} onClick={() => onCopy(command)} className="h-7 w-7">
+                    {copyFlash === command ? <Check size={14} /> : <Copy size={14} />}
+                  </IconButton>
+                </div>
               ))}
             </div>
           )}
-        </div>
+
+          {(activeCheck.name === 'claude_auth' || activeCheck.name === 'codex_auth') && (
+            <div className="mt-4">
+              <CliSignIn provider={activeCheck.name === 'codex_auth' ? 'codex-cli' : 'claude-cli'} after="choose Check again" />
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap gap-2">
+            {activeCheck.canAutoFix && activeCheck.name !== 'claude_cli' && activeCheck.name !== 'codex_cli' && (
+              <Button variant="primary" onClick={() => void onAutoFix()} disabled={busy}>
+                {fixing && <Spinner size={14} />}
+                {fixing ? 'Working' : activeCheck.name === 'image' ? 'Download OpenFOAM' : 'Start Docker'}
+              </Button>
+            )}
+            <Button onClick={() => void onManualRecheck()} disabled={busy}>
+              {rechecking && <Spinner size={14} />}
+              {rechecking ? 'Checking' : 'Check again'}
+            </Button>
+            <Button variant="ghost" onClick={onOpenSettings} disabled={busy}>AI settings</Button>
+            {fixing && <Button variant="danger" onClick={() => abortRef.current?.abort()}>Cancel</Button>}
+          </div>
+
+          {fixLog.length > 0 && (
+            <div ref={logRef} className="mt-4 max-h-40 space-y-0.5 overflow-y-auto bg-wash px-3 py-2 font-mono text-[11.5px] text-ink-2">
+              {fixLog.map((line, i) => <div key={i}>{line}</div>)}
+            </div>
+          )}
+
+          <div className="mt-6 border-t pt-4">
+            <button type="button" className="text-[13.5px] font-medium text-primary-ink hover:underline" onClick={() => { abortRef.current?.abort(); onInspect() }}>Continue in inspect mode</button>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-ink-3">Review existing cases and saved results while setup is incomplete. Running needs Docker; the assistant needs a working AI connection.</p>
+          </div>
+        </section>
       </div>
     </div>
   )

@@ -1,0 +1,12 @@
+{
+  "name": "ofs-spikes",
+  "owner": { "name": "OpenFOAM Studio" },
+  "description": "Local test plugins for OpenFOAM Studio. Not for distribution.",
+  "plugins": [
+    {
+      "name": "ofs-probe",
+      "source": "./ofs-probe",
+      "description": "Checks which visual outputs each Claude Code surface shows. Does no real CFD."
+    }
+  ]
+}

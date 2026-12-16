@@ -17,7 +17,7 @@ import { slicePlane, interpolateField } from '@/lib/vtk/slice'
 import { isoSurface } from '@/lib/vtk/isoSurface'
 import { clipCells } from '@/lib/vtk/clip'
 import { extractExternalSurface } from '@/lib/vtk/surfaceExtract'
-import { traceStreamlines, makeLineSeeds } from '@/lib/vtk/streamlines'
+import { traceStreamlines, makeLineSeeds, inletRake } from '@/lib/vtk/streamlines'
 import { sampleVectorGlyphs } from '@/lib/vtk/glyphs'
 import { useRunsStore } from '@/store/useRunsStore'
 import { useProjectStore } from '@/store/useProjectStore'
@@ -458,7 +458,8 @@ export function useResultsViewer(project: ProjectMeta | null): ResultsViewer {
 
   // ── foamToVTK re-conversion ────────────────────────────────────────────────
   const convert = useCallback(() => {
-    if (!project || converting || historicalRunId || !useProjectStore.getState().executionAllowed) return
+    // A selected run converts its own saved snapshot (server: resultsCaseDir).
+    if (!project || converting || !useProjectStore.getState().executionAllowed) return
     const token = lifecycleToken.current
     let terminal = false
     setConverting(true)
@@ -478,10 +479,11 @@ export function useResultsViewer(project: ProjectMeta | null): ResultsViewer {
       },
       onError: (err) => {
         if (token !== lifecycleToken.current) return
+        terminal = true // the reason is known; onClose must not replace it with a generic one
         setConverting(false)
         setErrorMessage(err.message)
       },
-    })
+    }, undefined, historicalRunId ?? undefined)
   }, [project, converting, historicalRunId])
 
   // ── Derived pipeline items ─────────────────────────────────────────────────
@@ -522,12 +524,12 @@ export function useResultsViewer(project: ProjectMeta | null): ResultsViewer {
           }
           case 'streamlines': {
             label = `Streamlines ${count}`
+            // Seed across the inlet when there is one: a line through the
+            // middle of the bounding box can miss a bent pipe entirely.
             const dy = max[1] - min[1]
-            params = {
-              p0: [center[0], min[1] + 0.1 * dy, center[2]],
-              p1: [center[0], max[1] - 0.1 * dy, center[2]],
-              seeds: 10,
-            }
+            const rake = inletRake(step.patches, [center[0], center[1], center[2]], diagonal)
+              ?? { p0: [center[0], min[1] + 0.1 * dy, center[2]], p1: [center[0], max[1] - 0.1 * dy, center[2]] }
+            params = { p0: rake.p0, p1: rake.p1, seeds: 10 }
             field = 'U'
             component = VECTOR_MAGNITUDE
             break

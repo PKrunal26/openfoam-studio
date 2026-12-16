@@ -1,0 +1,5 @@
+{
+  "name": "ofs-probe",
+  "version": "0.1.0",
+  "description": "Throwaway test for OpenFOAM Studio: checks which visual outputs (images, MCP App, Browser pane, side pane, progress, elicitation) each Claude Code surface shows. Does no real CFD."
+}

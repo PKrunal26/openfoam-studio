@@ -8,6 +8,81 @@
 
 ---
 
+## UI fixes and public-alpha distribution — 2026-12-08
+
+Plan: `docs/plans/2026-12-08-ui-and-distribution.md`. Audience: public alpha; AWS credit $1,000.
+
+- `pending` · A1 screen × state inventory (`docs/audit/ui-matrix.md`)
+- `pending` · A2 Docker-free, LLM-free fixture projects + `?fixture=` mode
+- `pending` · A3 Playwright journeys, screenshot diffs, axe, bundle size in CI
+- `pending` · A4 fixes by severity (P0 → P2), A5 five-stranger install test
+- `pending` · B1 versioned releases, electron-updater, launch P1s, `asar: true`
+- `pending` · B2 signing: Apple Developer ID + notarization; SignPath or Azure Trusted Signing
+- `pending` · B3 GitHub Pages downloads page
+- `pending` · B4 Claude plugin spike (MCP server over `core/` tools + skills)
+- `pending` · B5 AWS cloud runner pilot (Fargate Spot, capped), only after alpha demand
+- `in-progress` · B4 Claude Code plugin moved first (Claude Code only, no chat app)
+- `done` · Probe plugin `spikes/claude-plugin-probe` built (image, MCP App, Browser pane, side pane, progress, elicitation)
+- `done` · Artifact route: probe viewer published as a private claude.ai artifact via the claude-artifacts connector (`spikes/claude-plugin-probe/artifact/mesh-viewer.html`)
+- `done` · Results artifact = the app's own Results workspace (pipeline, filters, legend, time, probe) built from `renderer/artifact/` with a static `/api` shim; `npm run build:results-artifact` then `scripts/export-results-artifact.ts <project dir>`. The first canvas-only page was dropped (user: UI too weak)
+- `done` · Results viewer: X / Y / Z labels on the orientation axes (app + artifact); artifact header "Get OpenFOAM Studio" link
+- `pending` · Orientation marker overlaps the colour bar's bottom tick in narrow views
+- `pending` · Results artifact: user to confirm it renders on claude.ai; then a plugin skill that runs build + export + publish after a solve
+- `pending` · Compare with existing plugins before building: CFDAgent (Anthropic directory), Foam-Agent skills, openfoam-mcp (25 tools), parapilot / viznoir (headless VTK render MCPs), LLNL paraview_mcp
+- `done` · Probe automated tests: validate, install/uninstall, MCP edge cases, headless Claude Code end-to-end, mod `claude plugin test` (see `spikes/claude-plugin-probe/RESULTS.md`)
+- `pending` · Real plugin: skill must also trigger by plain words (Haiku skipped it); name tools explicitly; add icon + author; decide how to handle no `node` on PATH
+- `pending` · Run the probe in the desktop Code tab, a terminal and VS Code; fill `spikes/claude-plugin-probe/RESULTS.md`
+- `done` · No paid signing: ship unsigned with first-launch steps, apply to SignPath Foundation
+- `blocked` · AWS credit expiry date
+
+## Desktop UI revamp to the Classroom design — 2026-12-07
+
+Plan: `docs/plans/2026-12-07-classroom-ui-revamp.md`. Branch `ui/classroom-revamp`.
+
+- `done` · Tokens, fonts and primitives ported from `classroom/web`
+- `done` · Workbench shell: top bar, left sidebar (Geometry / Setup / Case files / Runs), Assistant in right column
+- `done` · Setup tree derived from case dictionaries, Inspector forms (tests first)
+- `done` · Results pipeline restyled into the Inspector column, floating viewport tools
+- `done` · Geometry, Case files, Log, Convergence, Commands views
+- `done` · Home project cards, settings and setup modals
+- `done` · Verification in the running app (copied projects, port 3477); docs
+- `pending` · Not yet seen in the app: the diagnosis block after a failed run,
+  compare view and probe on a 3D case, the packaged Electron build
+- `done` · Window chrome: native title bar hidden, header is the drag handle,
+  traffic lights inset (macOS) / caption overlay (Windows)
+- `done` · Project-grid thumbnails captured from the newest solved run's Fields view
+- `done` · "Open Terminal" sign-in for the Claude Code / Codex CLIs (Settings + Setup)
+- `done` · Claude CLI agent: live progress (thinking tokens, file being written),
+  ticking clock in the panel, deadline reported as an error instead of
+  "No case files changed"
+- `done` · Case files shows the assistant's files as read-only drafts while it
+  is still working (`draft-file` SSE events from the staging copy)
+- `done` · Generate mesh: mesh-only run (blockMesh + checkMesh + mesh export),
+  labelled Mesh N in Runs, ends on Geometry
+- `done` · Geometry shows a 2D case's cells: the empty front/back faces that
+  foamToVTK does not write are rebuilt from the internal mesh; the camera fits
+  long domains in narrow viewports
+- `done` · Setup no longer goes blank ("No case yet") after a hot reload in the
+  dev app; a failed read of the case files shows the error and Retry
+- `done` · Results filters always visible ("Add to the view"), streamlines seeded
+  at the inlet, colour legend in the interface faces instead of serif
+- `pending` · Not yet seen in the app: a draft over an existing file (an edit
+  turn), Generate mesh failing on a broken blockMeshDict
+- `done` · Fixes from the cylinder walk-through: assistant panel overflow, Escape
+  after a connection test, solver tag from controlDict, Convert results for a
+  selected run, server reasons shown for refused streams
+- `done` · Cylinder-in-channel (Re 100) end to end with the Claude CLI on the
+  `sonnet` alias: case written in ~1 min, validation passed, three runs solved,
+  Cd 1.39, Cl ±0.38, St 0.165; Fields, Convergence, Log and thumbnail checked.
+  The saved custom model `claude-sonnet-4-6` thought 10+ min without writing
+- `done` · Fixes from the cylinder run: page froze while a run streamed (log and
+  residual events now batched, Log view shows the last 2,000 lines), residual
+  chart drew PIMPLE correctors as a solid band (first residual per field per
+  step), live chart kept only 2,000 points, Settings editable before it loaded,
+  blockMesh `defaultPatch` missing from patch count and setup forms
+
+---
+
 ## Demo-day failures from the professor review — 2026-10-31
 
 Two cases failed in front of the review group. Both root causes were found, reproduced

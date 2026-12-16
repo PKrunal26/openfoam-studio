@@ -5,7 +5,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID, timingSafeEqual } from 'crypto'
 import { HttpError, readRequestBody, parseObject, stringField } from '../core/http/requests.js'
+import { openLoginTerminal } from '../core/setup/loginTerminal.js'
 import { atomicWrite, projectFiles, inputFiles, copyCase, inputChanges, commitCaseInputs, caseRevision, checkedFile, normalizeLF } from '../core/project/files.js'
+import { draftFileEvent } from '../core/project/draftFile.js'
 import { assertCaseExecutionPolicy, assertSafeDictionary } from '../core/run/casePolicy.js'
 import { reconcileInterruptedProjects } from '../core/setup/runtimeLifecycle.js'
 import { testProviderConnection } from '../core/setup/providerConnection.js'
@@ -35,11 +37,12 @@ import {
 import { runAllowedHostCommand } from '../core/setup/HostCommandRunner.js'
 import type { Message } from '../core/agent/types.js'
 import { diagnose } from '../core/agent/ErrorRecovery.js'
+import { createResidualReader } from '../core/agent/ResidualParser.js'
 import type { DiagnosisResult, FileFix } from '../core/agent/ErrorRecovery.js'
 import { applyFixes, FileFixSchema } from '../core/agent/applyFix.js'
-import { inspectCaseReadiness, validateCaseInIsolation } from '../core/run/validateCase.js'
+import { inspectCaseReadiness, inspectMeshReadiness, validateCaseInIsolation } from '../core/run/validateCase.js'
 import { validateWrittenFields, type FieldValidation } from '../core/postprocess/fieldValidation.js'
-import { buildRunCommands, VTK_EXPORT_FIELDS } from '../core/run/buildRunCommands.js'
+import { type RunStage, buildRunCommands, VTK_EXPORT_FIELDS } from '../core/run/buildRunCommands.js'
 import { diagnoseCase } from '../core/agent/diagnoseCase.js'
 import { evaluateRunEvidence, type RunEvidence } from '../core/run/runEvidence.js'
 
@@ -170,6 +173,24 @@ function projectMetaPath(id: string) { return path.join(PROJECTS_DIR, id, 'meta.
 function projectRunsJsonl(id: string) { return path.join(PROJECTS_DIR, id, 'runs.jsonl') }
 function projectCommandsJsonl(id: string) { return path.join(PROJECTS_DIR, id, 'commands.jsonl') }
 function projectRunsLogDir(id: string) { return path.join(PROJECTS_DIR, id, 'runs') }
+function projectThumbnailPath(id: string) { return path.join(PROJECTS_DIR, id, 'thumbnail.jpg') }
+const THUMBNAIL_LIMIT = 512 * 1024
+
+/** A results-view capture the renderer uploads for the project grid; JPEG only, bounded. */
+function decodeThumbnail(dataUrl: string | undefined): Buffer {
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl ?? '')
+  if (!match) throw new HttpError(400, 'Thumbnail must be a base64 JPEG data URL')
+  const bytes = Buffer.from(match[1]!, 'base64')
+  if (bytes.length > THUMBNAIL_LIMIT) throw new HttpError(400, 'Thumbnail is larger than 512 KB')
+  const jpeg = bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9
+  if (!jpeg) throw new HttpError(400, 'Thumbnail is not a JPEG image')
+  return bytes
+}
+
+function withThumbnail(meta: ProjectMeta): ProjectMeta & { thumbnailAt?: string } {
+  try { return { ...meta, thumbnailAt: fs.statSync(projectThumbnailPath(meta.id)).mtime.toISOString() } } catch { return meta }
+}
+
 function projectRunLogPath(id: string, runId: string) {
   return path.join(projectRunsLogDir(id), `${runId}.log`)
 }
@@ -181,6 +202,8 @@ interface RunRecord {
   startedAt: string
   finishedAt?: string
   status: 'running' | 'success' | 'failed' | 'aborted' | 'exhausted' | 'reference'
+  /** 'mesh': blockMesh + checkMesh + mesh export only, no solve. */
+  kind?: 'mesh'
   exits: { cmd: string; code: number }[]
   errorMessage?: string
   inputRevision?: string
@@ -324,7 +347,14 @@ async function handleGenerate(projectId: string, req: http.IncomingMessage, res:
   const steps: import('../core/agent/types.js').PersistedAgentStep[] = []
   const stepById = new Map<string, import('../core/agent/types.js').PersistedAgentStep>()
   const onEvent = (event: import('../core/agent/tools.js').AgentEvent) => {
-    if (event.type === 'file') return
+    // Writes land in the staged copy, applied only after validation; the
+    // panel shows them as read-only drafts meanwhile. The final `file` events
+    // after commit name what actually changed.
+    if (event.type === 'file') {
+      const draft = draftFileEvent(caseDir, event.path)
+      if (draft) sseWrite(res, draft)
+      return
+    }
     if (event.type === 'tool-call') {
       const args = event.args && typeof event.args === 'object' ? event.args as Record<string, unknown> : {}
       const summary = [args['path'], args['query'], args['cmd']].find(value => typeof value === 'string') as string | undefined
@@ -354,6 +384,8 @@ async function handleGenerate(projectId: string, req: http.IncomingMessage, res:
         : getActiveProvider() === 'claude-cli'
         ? await runClaudeAgent({ caseDir, prompt: contextualPrompt, history, onEvent, signal, readOnly })
         : await runAgentLoop({ caseDir, prompt: contextualPrompt, history, docker, onEvent, signal, readOnly })
+      // An agent that stopped on its own clock is a failure, not "no changes needed".
+      if (result.finishReason === 'aborted' && !signal.aborted) throw new Error('The assistant stopped before finishing, so nothing was changed. Try again, or a faster model in AI settings.')
       summary = result.finishSummary || result.finalText || ''
     }
     signal.throwIfAborted()
@@ -403,14 +435,16 @@ async function handleGenerate(projectId: string, req: http.IncomingMessage, res:
   }
 }
 
-async function handleRun(projectId: string, req: http.IncomingMessage, res: http.ServerResponse, signal: AbortSignal) {
+async function handleRun(projectId: string, req: http.IncomingMessage, res: http.ServerResponse, signal: AbortSignal, stage: RunStage = 'all') {
   const meta = readMeta(projectId)
   if (!meta) { res.writeHead(404); res.end('Project not found'); return }
+  const meshOnly = stage === 'mesh'
 
   const sourceCase = projectCaseDir(projectId)
   if (!inputFiles(sourceCase).length) throw new HttpError(409, 'No case inputs found. Open the cavity starter or generate a case first.')
   assertCaseExecutionPolicy(sourceCase)
-  const readiness = inspectCaseReadiness(sourceCase)
+  // Meshing needs only blockMeshDict and controlDict; a solve needs the whole case.
+  const readiness = meshOnly ? inspectMeshReadiness(sourceCase) : inspectCaseReadiness(sourceCase)
   if (!readiness.ok) throw new HttpError(422, [...readiness.missing.map(file => `Missing ${file}`), ...readiness.errors].join('; '))
   signal.throwIfAborted()
   const runId = randomUUID().slice(0, 8)
@@ -425,6 +459,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     id: runId,
     startedAt: new Date().toISOString(),
     status: 'running',
+    ...(meshOnly ? { kind: 'mesh' as const } : {}),
     exits: [],
     inputRevision,
     image: OPENFOAM_IMAGE,
@@ -471,8 +506,9 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
 
   sseWrite(res, { type: 'run-started', runId })
 
-  // Pipeline: blockMesh → [setFields if VoF] → foamToVTK(mesh) → foamRun → foamToVTK(all)
-  const commands = buildRunCommands(caseDir)
+  // Pipeline: blockMesh → checkMesh → [setFields if VoF] → foamToVTK(mesh) → foamRun → foamToVTK(all);
+  // the mesh stage stops after the mesh export.
+  const commands = buildRunCommands(caseDir, { stage })
 
   let solverOk = false
   let runEvidence: RunEvidence | undefined
@@ -483,10 +519,8 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   const exitsCollected: { cmd: string; code: number }[] = []
   let runErrorMessage: string | undefined
 
-  // Residual tracking: iteration increments each time we see "Time ="
-  const RESIDUAL_RE = /Solving for (\w+), Initial residual = ([\d.eE+-]+)/
-  const TIME_STEP_RE = /^Time = /
-  let iterationIndex = 0
+  // One residual point per field per time step (see createResidualReader).
+  const readResidual = createResidualReader()
 
   // Stall detection: if Docker goes silent for >10 s, send a heartbeat log line
   const runStart = Date.now()
@@ -522,16 +556,8 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
           if (cmd === 'foamRun') {
             logBuffer.push(line)
             if (logBuffer.length > 10_000) logBuffer.shift()
-            if (TIME_STEP_RE.test(line)) iterationIndex++
-            const m = RESIDUAL_RE.exec(line)
-            if (m) {
-              sseWrite(res, {
-                type: 'residual',
-                field: m[1],
-                iteration: iterationIndex,
-                value: parseFloat(m[2]!),
-              })
-            }
+            const point = readResidual(line)
+            if (point) sseWrite(res, { type: 'residual', ...point })
           }
           sseWrite(res, { type: 'log', line })
           writeRunLog(line)
@@ -712,14 +738,18 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   clientAborted = signal.aborted
   if (logError) exportWarnings.push(`Run log could not be fully saved: ${logError.message}`)
 
-  if (solverOk) writeMeta(projectId, { ...readMeta(projectId)!, status: 'done', validation: { ok: true, note: 'Mesh checks passed, the requested solver end time was reached, and saved fields passed finite-value checks. Physics benchmark was not run for this result.', checkedAt: new Date().toISOString() } })
+  // A mesh-only run succeeds when blockMesh ran and checkMesh passed; it says
+  // nothing about the solve, so the project keeps the status it had.
+  const meshOk = meshOnly && meshChecked && !runErrorMessage && !clientAborted
+  if (meshOk) writeMeta(projectId, { ...readMeta(projectId)!, status: meta.status })
+  else if (solverOk) writeMeta(projectId, { ...readMeta(projectId)!, status: 'done', validation: { ok: true, note: 'Mesh checks passed, the requested solver end time was reached, and saved fields passed finite-value checks. Physics benchmark was not run for this result.', checkedAt: new Date().toISOString() } })
   // Aborted runs are not failures — the case files are still intact.
-  else if (clientAborted) writeMeta(projectId, { ...readMeta(projectId)!, status: 'interrupted' })
+  else if (clientAborted) writeMeta(projectId, { ...readMeta(projectId)!, status: meshOnly ? meta.status : 'interrupted' })
   else writeMeta(projectId, { ...readMeta(projectId)!, status: 'error' })
 
   const finalStatus: RunRecord['status'] = clientAborted
     ? 'aborted'
-    : solverOk
+    : solverOk || meshOk
       ? 'success'
       : exhausted
         ? 'exhausted'
@@ -741,7 +771,7 @@ async function handlePostprocess(projectId: string, req: http.IncomingMessage, r
   const requestedRun = stringField(parsed, 'runId', 80)
   const run = selectedRun(projectId, requestedRun)
   const caseDir = resultsCaseDir(projectId, requestedRun)
-  if (!fs.existsSync(caseDir)) throw new HttpError(409, 'No case results to convert')
+  if (!fs.existsSync(caseDir)) throw new HttpError(409, requestedRun ? 'This run did not keep its case files, so its fields cannot be converted. Run the case again to get fields.' : 'No case results to convert')
   assertCaseExecutionPolicy(caseDir)
   const fields = parsed['fields']
   if (fields !== undefined && (!Array.isArray(fields) || fields.length > 50 || !fields.every(field => typeof field === 'string' && /^[A-Za-z0-9_.:]+$/.test(field)))) throw new HttpError(400, 'Invalid field names')
@@ -1017,6 +1047,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     })
     return
   }
+  if (req.method === 'POST' && settingsPath === '/settings/login-terminal') {
+    const payload = parseObject(await readBody(req))
+    checkPayloadKeys(payload, ['provider'])
+    const provider = stringField(payload, 'provider', 40)
+    if (provider !== 'claude-cli' && provider !== 'codex-cli') throw new HttpError(400, 'Sign-in is only available for the Claude Code and Codex CLIs')
+    try { await openLoginTerminal(provider) } catch (err) { throw new HttpError(422, err instanceof Error ? err.message : String(err)) }
+    res.writeHead(204); res.end()
+    return
+  }
   if (req.method === 'POST' && settingsPath === '/settings/test') {
     checkPayloadKeys(parseObject(await readBody(req)), [])
     await settingsWriteQueue
@@ -1081,7 +1120,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     }
     throw new HttpError(404, 'Not found')
   }
-  if (parts.length === 2 && req.method === 'GET') { respondJSON(res, 200, listProjects()); return }
+  if (parts.length === 2 && req.method === 'GET') { respondJSON(res, 200, listProjects().map(withThumbnail)); return }
   if (parts.length === 2 && req.method === 'POST') {
     const payload = parseObject(await readBody(req))
     checkPayloadKeys(payload, ['name', 'prompt', 'starter'])
@@ -1155,7 +1194,22 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   requestCaseFile(projectDir, 'meta.json')
   const meta = readMeta(projectId)
   if (!meta) throw new HttpError(404, 'Project not found')
-  if (!['GET', 'HEAD'].includes(req.method ?? '') && action !== 'stop') requireIdleProject(projectId)
+  if (!['GET', 'HEAD'].includes(req.method ?? '') && action !== 'stop' && action !== 'thumbnail') requireIdleProject(projectId)
+
+  if (action === 'thumbnail' && parts.length === 4 && req.method === 'GET') {
+    let bytes: Buffer
+    try { bytes = fs.readFileSync(projectThumbnailPath(projectId)) } catch { throw new HttpError(404, 'No thumbnail yet') }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'no-cache' })
+    res.end(bytes)
+    return
+  }
+  if (action === 'thumbnail' && parts.length === 4 && req.method === 'PUT') {
+    const payload = parseObject(await readBody(req))
+    checkPayloadKeys(payload, ['dataUrl'])
+    atomicWrite(projectThumbnailPath(projectId), decodeThumbnail(stringField(payload, 'dataUrl', 1024 * 1024)))
+    res.writeHead(204); res.end()
+    return
+  }
 
   if (!action && parts.length === 3 && req.method === 'GET') { respondJSON(res, 200, meta); return }
   if (!action && parts.length === 3 && req.method === 'PATCH') {
@@ -1313,9 +1367,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   }
   if (action === 'run' && parts.length === 4 && req.method === 'POST') {
     await withProjectJob(projectId, res, async signal => {
-      checkPayloadKeys(parseObject(await readBody(req)), [])
+      const payload = parseObject(await readBody(req))
+      checkPayloadKeys(payload, ['stage'])
+      const stage = stringField(payload, 'stage', 10) ?? 'all'
+      if (stage !== 'all' && stage !== 'mesh') throw new HttpError(400, 'Unknown run stage. Use "all" or "mesh".')
       writeMeta(projectId, { ...readMeta(projectId)!, retryCount: 0 })
-      await handleRun(projectId, req, res, signal)
+      await handleRun(projectId, req, res, signal, stage)
     })
     return
   }

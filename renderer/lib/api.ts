@@ -9,6 +9,8 @@ export interface ProjectMeta {
   createdAt: string
   example?: boolean
   retryCount?: number
+  /** When the grid thumbnail was last captured; absent until results were viewed. */
+  thumbnailAt?: string
   messages?: Array<{
     role: string
     content: string
@@ -69,6 +71,21 @@ export async function getProject(id: string): Promise<ProjectMeta | null> {
   return res.json()
 }
 
+/** The project's results thumbnail, or null when none was captured yet. */
+export async function getThumbnail(id: string, signal?: AbortSignal): Promise<Blob | null> {
+  const res = await backendFetch(backendUrl(`/api/projects/${id}/thumbnail`), { signal })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Failed to load thumbnail: ${res.status}`)
+  return res.blob()
+}
+
+export async function putThumbnail(id: string, dataUrl: string): Promise<void> {
+  const res = await backendFetch(backendUrl(`/api/projects/${id}/thumbnail`), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }),
+  })
+  if (!res.ok) throw new Error(`Failed to save thumbnail: ${res.status}`)
+}
+
 export async function deleteProject(id: string): Promise<void> {
   const res = await backendFetch(backendUrl(`/api/projects/${id}`), { method: 'DELETE' })
   if (!res.ok && res.status !== 404) throw new Error(`Failed to delete: ${res.status}`)
@@ -113,6 +130,8 @@ export interface RunRecord {
   startedAt: string
   finishedAt?: string
   status: 'running' | 'success' | 'failed' | 'aborted' | 'exhausted' | 'reference'
+  /** 'mesh': blockMesh + checkMesh + mesh export only, no solve. */
+  kind?: 'mesh'
   exits: { cmd: string; code: number }[]
   errorMessage?: string
 }
@@ -259,6 +278,13 @@ export async function testSettings(signal?: AbortSignal): Promise<{ ok: boolean;
   const res = await backendFetch(backendUrl('/settings/test'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal })
   if (!res.ok) throw new Error(`Connection test failed: ${res.status}`)
   return res.json()
+}
+/** Opens a terminal running the CLI's own sign-in command (claude auth login / codex login). */
+export async function openLoginTerminal(provider: 'claude-cli' | 'codex-cli'): Promise<void> {
+  const res = await backendFetch(backendUrl('/settings/login-terminal'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider }) })
+  if (res.ok) return
+  const detail = await res.json().then((body: { error?: string }) => body.error).catch(() => undefined)
+  throw new Error(detail ?? `Could not open a terminal: ${res.status}`)
 }
 export function projectExportUrl(id: string): string { return backendUrl(`/api/projects/${id}/export`) }
 export function projectSupportUrl(id: string): string { return backendUrl(`/api/projects/${id}/support`) }

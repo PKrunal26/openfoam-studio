@@ -12,6 +12,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { buildRunCommands } from '../../../core/run/buildRunCommands.js'
+import { inspectMeshReadiness } from '../../../core/run/validateCase.js'
 
 let caseDir: string
 
@@ -51,5 +52,23 @@ describe('buildRunCommands', () => {
     expect(order[0]).toBe('blockMesh')
     expect(order).toContain('foamRun')
     expect(order).toContain('foamToVTK')
+  })
+
+  it('meshes, checks and exports the mesh only when asked for the mesh stage', () => {
+    // setFields writes fields and is not part of meshing, even for a VoF case.
+    fs.writeFileSync(path.join(caseDir, 'system/setFieldsDict'), 'regions ();\n')
+    const mesh = buildRunCommands(caseDir, { stage: 'mesh' })
+    expect(mesh.map((c) => c.cmd)).toEqual(['blockMesh', 'checkMesh', 'foamToVTK'])
+    expect(mesh[2]!.args).not.toContain('-fields')
+  })
+})
+
+describe('inspectMeshReadiness', () => {
+  it('needs only the mesh dictionary and controlDict', () => {
+    expect(inspectMeshReadiness(caseDir)).toEqual({ ok: false, missing: ['system/blockMeshDict', 'system/controlDict'], errors: [] })
+    fs.writeFileSync(path.join(caseDir, 'system/blockMeshDict'), 'vertices ();\nblocks ();\n')
+    fs.writeFileSync(path.join(caseDir, 'system/controlDict'), 'application foamRun;\n')
+    // No 0/ fields, no fvSchemes: still enough to mesh.
+    expect(inspectMeshReadiness(caseDir)).toEqual({ ok: true, missing: [], errors: [] })
   })
 })

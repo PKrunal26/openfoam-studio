@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, FileText, X } from 'lucide-react'
-import { useEditorStore } from '@/store/useEditorStore'
-import { useProjectStore } from '@/store/useProjectStore'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { useWorkbenchStore } from '@/store/useWorkbenchStore'
 import type { ChatMessage, PersistedAgentStep } from '@/store/useChatStore'
-import { cn } from '@/lib/cn'
+import { StatusBlock } from '@/components/workbench/icons'
 import { Markdown } from '../Markdown'
 
-const TOOL_LABELS: Record<string, string> = {
+export const TOOL_LABELS: Record<string, string> = {
   list_case_files: 'List files',
   read_case_file: 'Read',
   write_case_file: 'Write',
@@ -17,36 +16,25 @@ const TOOL_LABELS: Record<string, string> = {
   finish: 'Finish',
 }
 
-/** Collapsed-by-default trail of what the agent did during this turn. */
+/** Collapsed trail of what the agent did during this turn. */
 function ActivityTrail({ steps }: { steps: PersistedAgentStep[] }) {
   const [open, setOpen] = useState(false)
   const failed = steps.filter((s) => !s.ok).length
   return (
-    <div className="mb-1.5">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground hover:text-foreground"
-      >
-        {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-        Agent activity · {steps.length} step{steps.length === 1 ? '' : 's'}
-        {failed > 0 && <span className="text-destructive">· {failed} failed</span>}
+    <div className="mb-2.5">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 font-mono text-[11px] text-ink-3 hover:text-ink">
+        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        {steps.length} {steps.length === 1 ? 'step' : 'steps'}
+        {failed > 0 && <span className="text-bad">· {failed} failed</span>}
       </button>
       {open && (
-        <ul className="mt-1 grid gap-0.5 border-l border-border/50 pl-2">
+        <ul className="mt-1.5 grid gap-1 border-l border-line-strong pl-3">
           {steps.map((s, i) => (
-            <li key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              {s.ok ? (
-                <Check className="h-2.5 w-2.5 shrink-0 text-emerald-500" />
-              ) : (
-                <X className="h-2.5 w-2.5 shrink-0 text-destructive" />
-              )}
-              <span className="text-foreground/75">{TOOL_LABELS[s.tool] ?? s.tool}</span>
-              {s.summary && <span className="truncate font-mono text-[10px]">{s.summary}</span>}
-              {s.durationMs !== undefined && s.durationMs > 1000 && (
-                <span className="ml-auto shrink-0 text-[10px] tabular-nums">
-                  {(s.durationMs / 1000).toFixed(1)}s
-                </span>
-              )}
+            <li key={i} className="flex items-center gap-2 text-[12px] text-ink-3">
+              <StatusBlock status={s.ok ? 'success' : 'failed'} size={9} />
+              <span className="shrink-0 text-ink-2">{TOOL_LABELS[s.tool] ?? s.tool}</span>
+              {s.summary && <span className="min-w-0 truncate font-mono text-[11px]">{s.summary}</span>}
+              {s.durationMs !== undefined && s.durationMs > 1000 && <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums">{(s.durationMs / 1000).toFixed(1)}s</span>}
             </li>
           ))}
         </ul>
@@ -55,49 +43,33 @@ function ActivityTrail({ steps }: { steps: PersistedAgentStep[] }) {
   )
 }
 
-export function MessageBlock({ message }: { message: ChatMessage }) {
-  const project = useProjectStore((s) => s.project)
-  const openCaseFile = useEditorStore((s) => s.openCaseFile)
-  const isUser = message.role === 'user'
-
+/** File chips that open the file in Case files. */
+export function FileChips({ files }: { files: string[] }) {
+  const select = useWorkbenchStore((s) => s.select)
   return (
-    <article
-      className={cn(
-        'rounded-md border px-3 py-2 text-xs leading-relaxed',
-        isUser
-          ? 'border-border bg-muted/30 text-foreground/90'
-          : 'border-transparent bg-transparent text-foreground/85',
-      )}
-    >
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {isUser ? 'You' : 'Assistant'}
-      </div>
-      {!isUser && message.agentSteps && message.agentSteps.length > 0 && (
-        <ActivityTrail steps={message.agentSteps} />
-      )}
-      {isUser ? (
-        <div className="whitespace-pre-wrap break-words font-[450]">{message.content}</div>
-      ) : (
-        <div className="break-words font-[450]">
-          <Markdown text={message.content} />
-        </div>
-      )}
+    <div className="mt-2.5 flex flex-wrap gap-1">
+      {files.map((f) => (
+        <button key={f} type="button" title={`Open ${f}`} onClick={() => select({ kind: 'files', path: f })} className="inline-flex h-6 items-center border border-line px-1.5 font-mono text-[11px] text-ink-2 hover:border-ink hover:text-ink">
+          {f}
+        </button>
+      ))}
+    </div>
+  )
+}
 
-      {message.filesChanged && message.filesChanged.length > 0 && project && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {message.filesChanged.map((f) => (
-            <button
-              key={f}
-              onClick={() => openCaseFile(project.id, f)}
-              title={`Open ${f}`}
-              className="inline-flex items-center gap-1 rounded border border-border/60 bg-muted/20 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-border hover:text-foreground"
-            >
-              <FileText className="h-2.5 w-2.5" />
-              {f}
-            </button>
-          ))}
-        </div>
-      )}
+export function MessageBlock({ message }: { message: ChatMessage }) {
+  if (message.role === 'user') {
+    return (
+      <article className="ml-6 bg-wash px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink">
+        <div className="whitespace-pre-wrap break-words">{message.content}</div>
+      </article>
+    )
+  }
+  return (
+    <article className="break-words">
+      {message.agentSteps && message.agentSteps.length > 0 && <ActivityTrail steps={message.agentSteps} />}
+      <Markdown text={message.content} />
+      {message.filesChanged && message.filesChanged.length > 0 && <FileChips files={message.filesChanged} />}
     </article>
   )
 }

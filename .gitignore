@@ -28,3 +28,6 @@ demo/server.compiled.js
 # Working launch docs (not product)
 REDDIT_POST.md
 RELEASE_CHECKLIST.md
+
+# Built results artifact (vite.artifact.config.ts + scripts/export-results-artifact.ts)
+artifact-dist/

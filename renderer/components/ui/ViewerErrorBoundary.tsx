@@ -9,19 +9,19 @@ import { AlertTriangle, RotateCcw } from 'lucide-react'
  */
 export function ViewerUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-      <div className="max-w-xs space-y-3">
-        <AlertTriangle className="mx-auto h-6 w-6 text-muted-foreground" />
-        <p className="text-xs text-foreground">3D rendering unavailable — WebGL context lost.</p>
-        <p className="text-[11px] text-muted-foreground">
-          Try reloading. If it keeps happening, restart the app to recover the GPU process.
+    <div className="absolute inset-0 flex items-center justify-center bg-wash p-6 text-center">
+      <div className="max-w-xs space-y-2">
+        <AlertTriangle className="mx-auto h-6 w-6 text-warn" />
+        <p className="t-title text-[16px]">3D rendering is unavailable</p>
+        <p className="text-[13px] leading-relaxed text-ink-3">
+          The WebGL context was lost. Retry, and if it keeps happening, restart the app to recover the GPU process.
         </p>
         <button
           type="button"
           onClick={onRetry}
-          className="mx-auto flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs hover:bg-accent hover:text-foreground"
+          className="mx-auto !mt-4 flex h-8 items-center gap-1.5 border border-line-strong bg-paper px-3 text-[13px] hover:border-ink"
         >
-          <RotateCcw className="h-3 w-3" />
+          <RotateCcw className="h-3.5 w-3.5" />
           Retry
         </button>
       </div>

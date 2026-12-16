@@ -3,6 +3,8 @@ import { X } from 'lucide-react'
 import * as api from '@/lib/api'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { Select } from '@/components/ui/select'
+import { Button, Notice, Spinner, Tag, ViridisBand } from '@/components/ui/primitives'
+import { CliSignIn } from './CliSignIn'
 
 interface Props {
   open: boolean
@@ -85,9 +87,12 @@ export function SettingsModal({ open, onClose }: Props) {
   const hasKey = settings?.hasKeys?.[provider] ?? false
 
   const effectiveModel = (isCustomModel ? customModel : model).trim()
+  // Until /settings answers, the form state is a placeholder (codex-cli, no
+  // model): nothing may be edited or saved, or it would overwrite the real choice.
+  const busy = saving || !settings
 
   const onSave = async (test = false) => {
-    if (saving) return
+    if (busy) return
     setError(null)
     if (requiresKey && !hasKey && !apiKey.trim()) {
       setError(`${providerInfo?.label ?? provider} needs an API key before it can generate anything.`)
@@ -133,43 +138,28 @@ export function SettingsModal({ open, onClose }: Props) {
     }
   }
 
+  const label = 'text-[13px] text-ink-2'
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4 py-6"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Settings"
-    >
-      <div
-        ref={dialogRef}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-lg border bg-card text-card-foreground shadow-xl"
-      >
-        <header className="flex items-center justify-between border-b px-4 py-3">
-          <h2 className="text-sm font-medium">Settings</h2>
-          <button
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 px-4 py-6" onClick={onClose} role="dialog" aria-modal="true" aria-label="Settings">
+      <div ref={dialogRef} onClick={(e) => e.stopPropagation()} className="pop flex max-h-[88vh] w-full max-w-[480px] flex-col">
+        <ViridisBand className="h-[3px] shrink-0" />
+        <header className="flex shrink-0 items-start justify-between px-6 pb-4 pt-5">
+          <div>
+            <p className="t-eyebrow">Settings</p>
+            <h2 className="t-title mt-1.5 text-[22px]">AI provider</h2>
+          </div>
+          <button type="button" onClick={onClose} className="-mr-2 -mt-1 flex h-8 w-8 items-center justify-center text-ink-3 hover:bg-wash hover:text-ink" aria-label="Close"><X size={17} /></button>
         </header>
 
-        <div className="grid max-h-[70vh] gap-4 overflow-y-auto px-4 py-4">
-          {error && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {error}
-            </div>
-          )}
+        <div className="grid min-h-0 gap-5 overflow-y-auto px-6 pb-6">
+          {error && <Notice tone="error">{error}</Notice>}
+          {!settings && !error && <p className="text-[13px] text-ink-3">Loading settings…</p>}
+          {settings && (<>
 
-          <label className="grid gap-1">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Provider
-            </span>
+          <label className="grid gap-1.5">
+            <span className={label}>Provider</span>
             <Select
-              disabled={saving}
+              disabled={busy}
               title="AI provider"
               value={provider}
               onChange={(v) => {
@@ -183,105 +173,65 @@ export function SettingsModal({ open, onClose }: Props) {
                 setConnection(null)
               }}
             >
-              {(settings?.providers ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
+              {(settings?.providers ?? []).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </Select>
+            <span className="text-[12.5px] leading-snug text-ink-3">{PROVIDER_HINTS[provider]}</span>
           </label>
 
-          <label className="grid gap-1">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Model
-            </span>
+          <label className="grid gap-1.5">
+            <span className={label}>Model</span>
             {usesModelDropdown ? (
-              <Select disabled={saving} title="AI model" value={model} onChange={(value) => { setModel(value); setConnection(null) }}>
-                {modelOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-                <option value={CUSTOM_MODEL}>Custom model ID…</option>
+              <Select disabled={busy} title="AI model" value={model} onChange={(value) => { setModel(value); setConnection(null) }}>
+                {modelOptions.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                <option value={CUSTOM_MODEL}>Custom model ID</option>
               </Select>
             ) : (
-              <input
-                disabled={saving}
-                value={model}
-                onChange={(e) => { setModel(e.target.value); setConnection(null) } }
-                placeholder={providerInfo?.defaultModel || 'e.g. llama3.1:70b'}
-                className="h-8 rounded-md border bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-ring"
-              />
+              <input disabled={busy} value={model} onChange={(e) => { setModel(e.target.value); setConnection(null) }} placeholder={providerInfo?.defaultModel || 'e.g. llama3.1:70b'} className="field-input font-mono text-[13px]" />
             )}
             {isCustomModel && (
-              <input
-                disabled={saving}
-                autoFocus
-                aria-label="Custom model ID"
-                value={customModel}
-                onChange={(e) => { setCustomModel(e.target.value); setConnection(null) } }
-                placeholder="Exact model ID, e.g. claude-sonnet-5"
-                className="mt-1 h-8 rounded-md border bg-background px-2.5 font-mono text-xs outline-none focus:ring-1 focus:ring-ring"
-              />
+              <input disabled={busy} autoFocus aria-label="Custom model ID" value={customModel} onChange={(e) => { setCustomModel(e.target.value); setConnection(null) }} placeholder="Exact model ID, e.g. claude-sonnet-5" className="field-input mt-1 font-mono text-[13px]" />
             )}
           </label>
 
           {acceptsKey && (
-            <label className="grid gap-1">
-              <span className="flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
-                <span>API key{provider === 'openai-compatible' ? ' (optional)' : ''}</span>
-                {hasKey && <span className="lowercase tracking-normal text-emerald-500">stored</span>}
+            <label className="grid gap-1.5">
+              <span className={`flex items-center justify-between ${label}`}>
+                <span>API key{provider === 'openai-compatible' ? <span className="text-ink-4"> optional</span> : null}</span>
+                {hasKey && <Tag tone="ok">Stored</Tag>}
               </span>
-              <input
-                disabled={saving}
-                type="password"
-                value={apiKey}
-                onChange={(e) => { setApiKey(e.target.value); setConnection(null) } }
-                placeholder={hasKey ? '••••••••  (leave empty to keep existing)' : 'Paste your key…'}
-                autoComplete="off"
-                className="h-8 rounded-md border bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-ring"
-              />
+              <input disabled={busy} type="password" value={apiKey} onChange={(e) => { setApiKey(e.target.value); setConnection(null) }} placeholder={hasKey ? 'Leave empty to keep the stored key' : 'Paste your key'} autoComplete="off" className="field-input font-mono text-[13px]" />
+              {hasKey && (
+                <button
+                  type="button" disabled={busy} className="justify-self-start text-[12.5px] text-ink-3 underline underline-offset-2 hover:text-bad"
+                  onClick={async () => { setSaving(true); setError(null); try { await api.updateSettings({ removeApiKeys: [provider] }); setSettings(await api.getSettings()); setConnection(null) } catch (err) { setError(String(err)) } finally { setSaving(false) } }}
+                >
+                  Remove the stored key
+                </button>
+              )}
             </label>
           )}
 
           {provider === 'openai-compatible' && (
-            <label className="grid gap-1">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Base URL
-              </span>
-              <input
-                disabled={saving}
-                value={customBaseURL}
-                onChange={(e) => { setCustomBaseURL(e.target.value); setConnection(null) } }
-                placeholder="http://localhost:11434/v1"
-                className="h-8 rounded-md border bg-background px-2.5 text-sm outline-none focus:ring-1 focus:ring-ring"
-              />
+            <label className="grid gap-1.5">
+              <span className={label}>Base URL</span>
+              <input disabled={busy} value={customBaseURL} onChange={(e) => { setCustomBaseURL(e.target.value); setConnection(null) }} placeholder="http://localhost:11434/v1" className="field-input font-mono text-[13px]" />
             </label>
           )}
 
-          <p className="text-[11px] text-muted-foreground">{PROVIDER_HINTS[provider]}</p>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">Your prompts and relevant case file contents are sent to the selected AI service. API keys stay in local settings. A local compatible endpoint sends data to the URL you configure. Saving a configuration does not verify access. The connection test sends a tiny synthetic prompt and may incur a small provider charge.</p>
-          {provider === 'openai-compatible' && <p className="text-[11px] text-amber-500">Compatible endpoint mode supports bounded cavity generation. Questions and refinements depend on endpoint capabilities; review the resulting files.</p>}
-          {hasKey && <button disabled={saving} className="justify-self-start rounded border px-2 py-1 text-xs" onClick={async () => { setSaving(true); setError(null); try { await api.updateSettings({ removeApiKeys: [provider] }); setSettings(await api.getSettings()); setConnection(null) } catch (err) { setError(String(err)) } finally { setSaving(false) } }}>Remove stored key</button>}
-          {connection && <p role="status" className={connection.ok ? 'text-xs text-emerald-500' : 'text-xs text-destructive'}>{connection.message}</p>}
+          {provider === 'openai-compatible' && <Notice tone="warning">Compatible endpoints support bounded cavity generation. Questions and refinements depend on the endpoint; review the files it writes.</Notice>}
+          {connection && <Notice tone={connection.ok ? 'info' : 'error'}>{connection.message}</Notice>}
+          {(provider === 'claude-cli' || provider === 'codex-cli') && !connection?.ok && (connection || (settings?.provider === provider && !settings.hasAuth)) && (
+            <CliSignIn provider={provider} after="choose Save and test" />
+          )}
+          </>)}
+          <p className="text-[12.5px] leading-relaxed text-ink-3">Your prompts and the relevant case files go to the selected AI service. Keys stay in local settings; a local endpoint receives data at the URL you set. Saving does not check access. The connection test sends a tiny prompt and may cost a fraction of a cent.</p>
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t px-4 py-3">
-          <button disabled={saving} onClick={() => void onSave(true)} className="h-8 rounded-md border px-3 text-xs disabled:opacity-50">Save and test connection</button>
-          {savedFlash && <span className="text-xs text-emerald-500">Saved</span>}
-          <button
-            onClick={onClose}
-            className="h-8 rounded-md border px-3 text-xs hover:bg-accent"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => void onSave()}
-            disabled={saving}
-            className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {saving ? 'Saving…' : 'Save'}
-          </button>
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3.5">
+          {savedFlash && <span className="mr-auto font-mono text-[12px] text-ok">Saved</span>}
+          <Button variant="ghost" disabled={busy} onClick={() => void onSave(true)}>Save and test</Button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={() => void onSave()} disabled={busy}>{saving ? <><Spinner size={14} /> Saving</> : 'Save'}</Button>
         </footer>
       </div>
     </div>

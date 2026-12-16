@@ -7,28 +7,28 @@ The app handles OpenFOAM setup, execution, error recovery, and results.
 For wiki ingestion, maintenance, and linting workflow, also follow `WIKI_SCHEMA.md`.
 
 ## Current implementation (where the real code lives)
-renderer/               Vite + React + TS frontend (Tailwind v4, shadcn/ui, Zustand, Monaco, vtk.js)
+renderer/               Vite + React + TS frontend, Classroom design (Zustand, Monaco, vtk.js) — see docs/UI_SPEC.md
 demo/server.ts          HTTP server on port 3456 — REST API + SSE streaming, serves renderer/dist/
-demo/electron-main.cjs  Electron entry point — spawns server.ts as child process
+demo/electron-main.cjs  Electron entry point — spawns server.ts as child process; hidden title bar (renderer header drags)
 demo/projects/<id>/     Persistence: meta.json + case/ + runs.jsonl + commands.jsonl + runs/<runId>.log
 core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths)
-tests/                  Stage-gated, never skip stages
+tests/                  Stage-gated, never skip stages · spikes/ = throwaway experiments, never packaged (claude-plugin-probe)
 wiki/                   CFD knowledge base in markdown, no vector DB — shipped inside packaged builds
 docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run scrape:docs` to populate)
 
 ## Stack
 Electron shell + Vite + React + TypeScript renderer
-Tailwind v4 (CSS-first) + shadcn/ui + lucide-react
-Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for Geometry tab
+Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitives.tsx) + IBM Plex + lucide-react
+Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
 OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env)
 dockerode (Docker SDK for Node)
-Results tab: own legacy-VTK parser + engine in renderer/lib/vtk/ — React components never import vtk.js directly
+Results: own legacy-VTK parser + engine in renderer/lib/vtk/ (React never imports vtk.js); Setup forms derive from case dicts via renderer/lib/foam/
 
 ## Dev / build
 `npm run dev`           Vite dev server + Electron (OFS_DEV=1, proxies :5173)
-`npm run build:renderer`  Build renderer to renderer/dist/
+`npm run build:renderer`  Build renderer to renderer/dist/ · `build:results-artifact` + scripts/export-results-artifact.ts = read-only Results workspace as a claude.ai artifact (renderer/artifact/, static /api shim)
 `npm run build:mac`     Package macOS app to dist/
 `npm run build:win`     Package Windows app to dist/
 `scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
@@ -47,8 +47,8 @@ GET  /api/projects/:id                get project meta
 DELETE /api/projects/:id              delete project
 GET  /api/projects/:id/files          list case files → [{relPath}]
 GET  /api/projects/:id/file?path=     read file content
-POST /api/projects/:id/generate       SSE — multi-turn generation (AI SDK agent loop for API-key providers; Claude Code CLI tool-loop for `claude-cli`); claude-cli + openai-compatible get a post-generation blockMesh/setFields/foamRun validation loop with auto-diagnosis + applyFixes (demo/server.ts validateGeneratedCase)
-POST /api/projects/:id/run            SSE — Docker: blockMesh, [setFields if setFieldsDict], foamToVTK (mesh), foamRun, foamToVTK (all times → Results tab)
+POST /api/projects/:id/generate       SSE — multi-turn generation (AI SDK agent loop for API-key providers; Claude Code CLI tool-loop for `claude-cli`); claude-cli + openai-compatible get a post-generation blockMesh/setFields/foamRun validation loop with auto-diagnosis + applyFixes (demo/server.ts validateGeneratedCase); streams `draft-file` events for files written to the staging copy
+POST /api/projects/:id/run            SSE — Docker: blockMesh, [setFields if setFieldsDict], foamToVTK (mesh), foamRun, foamToVTK (all times → run Fields view); body `{stage:'mesh'}` = blockMesh + checkMesh + mesh export only
 POST /api/projects/:id/postprocess    SSE — re-run foamToVTK on a solved case (body {fields?: string[]})
 GET  /api/projects/:id/runs           run history (newest first) → RunRecord[]
 GET  /api/projects/:id/runs/:runId/log  stored log text for a finished run
@@ -56,6 +56,7 @@ GET  /api/projects/:id/commands       command history (newest first, ?limit=N)
 GET  /api/projects/:id/vtk/manifest   VTK files + time series {files, series} (core/postprocess/vtkSeries.ts)
 GET  /api/projects/:id/vtk/file?path= stream a VTK file (path-guarded, binary)
 POST /api/projects/:id/apply-fix      apply a FileFix, increment retryCount, re-run (SSE)
+GET|PUT /api/projects/:id/thumbnail   grid thumbnail (JPEG ≤512 KB); POST /settings/login-terminal opens CLI sign-in
 DELETE /api/projects/:id/messages     clear chat history
 GET  /settings                        current BYOK provider + model + redacted key flags
 POST /settings                        update provider, model, API key, customBaseURL

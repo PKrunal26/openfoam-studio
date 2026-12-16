@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Eraser } from 'lucide-react'
+import { ArrowRight, Eraser, X } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { Notice } from '@/components/ui/primitives'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useEditorStore, isDirty } from '@/store/useEditorStore'
 import { useChatStore } from '@/store/useChatStore'
@@ -17,7 +19,7 @@ const SUGGESTIONS = [
   { prompt: 'Review the boundary conditions without changing files', intent: 'question' as const },
 ]
 
-export function AIPanel() {
+export function AIPanel({ onClose }: { onClose?: () => void }) {
   const executionAllowed = useProjectStore((s) => s.executionAllowed)
   const project = useProjectStore((s) => s.project)
   const refreshFiles = useProjectStore((s) => s.refreshFiles)
@@ -120,78 +122,65 @@ export function AIPanel() {
   const empty = messages.length === 0 && !streaming && !diagnosis
 
   return (
-    <aside className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b px-3">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Assistant
-        </span>
-        <button
-          onClick={onClear}
-          disabled={messages.length === 0 || !!streaming}
-          title={confirmClear ? 'Click again to clear the conversation' : 'Clear conversation'}
-          className={
-            confirmClear
-              ? 'flex h-6 items-center gap-1 rounded-md border border-destructive/50 bg-destructive/10 px-1.5 text-[10px] font-medium text-destructive'
-              : 'flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent'
-          }
-        >
-          <Eraser className="h-3.5 w-3.5" />
-          {confirmClear && 'Clear?'}
-        </button>
-      </div>
-
-      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-3 py-3">
-        {clearError && (
-          <div className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">
-            {clearError}
-          </div>
+    <aside className="flex h-full w-[372px] shrink-0 flex-col border-l bg-paper" aria-label="Assistant">
+      <header className="flex shrink-0 items-start gap-2 px-6 pb-4 pt-5">
+        <div className="min-w-0 flex-1">
+          <p className="t-eyebrow">Assistant</p>
+          <h2 className="t-title mt-1.5 text-[20px]">{empty ? 'Describe a simulation' : 'Conversation'}</h2>
+        </div>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={!!streaming}
+            title={confirmClear ? 'Click again to clear the conversation' : 'Clear the conversation'}
+            className={cn('-mt-1 flex h-8 items-center gap-1.5 px-2 text-[12.5px] disabled:opacity-40', confirmClear ? 'bg-bad-tint font-medium text-bad' : 'text-ink-3 hover:bg-wash hover:text-ink')}
+          >
+            <Eraser size={14} />
+            {confirmClear ? 'Clear?' : null}
+          </button>
         )}
+        {onClose && (
+          <button type="button" aria-label="Close the assistant" title="Close the assistant" className="-mr-2 -mt-1 flex h-8 w-8 items-center justify-center text-ink-3 hover:bg-wash hover:text-ink" onClick={onClose}>
+            <X size={17} />
+          </button>
+        )}
+      </header>
+
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        {clearError && <Notice tone="error" className="mb-4">{clearError}</Notice>}
         {empty ? (
-          <div className="text-xs text-muted-foreground">
-            <p>No conversation yet.</p>
-            <p className="mt-1 text-[11px] leading-relaxed">
-              Describe your simulation in plain English. The assistant will generate
-              the OpenFOAM case files, mesh the geometry, and smoke-test the solver.
+          <div>
+            <p className="text-[13.5px] leading-relaxed text-ink-2">
+              Say what you want to simulate in plain English. The assistant writes the OpenFOAM case, meshes it and smoke-tests the solver. Ask it anything about the case as you go.
             </p>
-            {project && (
-              <div className="mt-3 grid gap-1.5">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.prompt}
-                    onClick={() => onSubmit(s.prompt, s.intent)}
-                    className="rounded-md border border-border/60 bg-background/40 px-2.5 py-1.5 text-left text-[11px] text-foreground/80 hover:border-border hover:bg-accent hover:text-foreground"
-                  >
-                    {s.prompt}
-                  </button>
-                ))}
-              </div>
+            {project && executionAllowed && (
+              <>
+                <p className="t-eyebrow mb-2 mt-6">Try</p>
+                <ul className="grid gap-1.5">
+                  {SUGGESTIONS.map((s) => (
+                    <li key={s.prompt}>
+                      <button type="button" onClick={() => onSubmit(s.prompt, s.intent)} className="group flex w-full items-center gap-3 border border-line px-3.5 py-2.5 text-left text-[13px] text-ink-2 transition-colors hover:border-ink hover:text-ink">
+                        <span className="min-w-0 flex-1">{s.prompt}</span>
+                        <ArrowRight size={14} className="shrink-0 text-ink-4 group-hover:text-ink" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         ) : (
-          <div className="grid gap-3">
-            {messages.map((m, i) => (
-              <MessageBlock key={i} message={m} />
-            ))}
+          // minmax(0,1fr): a wide code block scrolls inside itself instead of widening the panel.
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+            {messages.map((m, i) => <MessageBlock key={i} message={m} />)}
             {streaming && (
               <>
-                <ThinkingBlock
-                  status={streaming.status}
-                  thinking={streaming.thinking}
-                  elapsed={streaming.elapsed}
-                  error={streaming.error}
-                />
-                {(streaming.agentSteps.length > 0 ||
-                  streaming.pendingToolCalls.length > 0 ||
-                  streaming.finishSummary) && (
-                  <AgentStepsBlock
-                    steps={streaming.agentSteps}
-                    pending={streaming.pendingToolCalls}
-                    finishSummary={streaming.finishSummary}
-                  />
+                <ThinkingBlock status={streaming.status} thinking={streaming.thinking} elapsed={streaming.elapsed} error={streaming.error} />
+                {(streaming.agentSteps.length > 0 || streaming.pendingToolCalls.length > 0 || streaming.finishSummary) && (
+                  <AgentStepsBlock steps={streaming.agentSteps} pending={streaming.pendingToolCalls} finishSummary={streaming.finishSummary} />
                 )}
-                {streaming.filesWritten.length > 0 && (
-                  <FilesWrittenBlock files={streaming.filesWritten} />
-                )}
+                {streaming.filesWritten.length > 0 && <FilesWrittenBlock files={streaming.filesWritten} />}
               </>
             )}
             {diagnosis && <DiagnosisDiffBlock diagnosis={diagnosis} />}
@@ -199,17 +188,15 @@ export function AIPanel() {
         )}
       </div>
 
-      <div className="border-t p-2">
+      <footer className="shrink-0 border-t px-4 py-3">
         <ChatInput
           onSubmit={onSubmit}
           disabled={!executionAllowed}
           onCancel={cancel}
           streaming={!!streaming}
-          placeholder={
-            !executionAllowed ? 'Complete setup to use the assistant…' : project ? 'Describe the simulation…' : 'Open a project to chat…'
-          }
+          placeholder={!executionAllowed ? 'Finish setup to use the assistant' : project ? 'Describe the simulation' : 'Open a project to chat'}
         />
-      </div>
+      </footer>
     </aside>
   )
 }
