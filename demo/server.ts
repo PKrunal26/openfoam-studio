@@ -21,7 +21,7 @@ import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postpr
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
-import { compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
+import { caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
 import { translateFoundationCase } from '../core/engine/foundationToEsi.js'
 import { buildRunReport } from '../core/report/runReport.js'
@@ -477,11 +477,16 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   // (ESI case: blockMesh + snappyHexMesh + simpleFoam). The Docker engine runs
   // Foundation OpenFOAM, so it keeps the case files as they are.
   const compileNotes: string[] = []
-  if (ENGINE !== 'docker') {
+  const compiledStamp = path.join(PROJECTS_DIR, projectId, 'compiled.json')
+  if (ENGINE !== 'docker' && caseEditedSinceCompile(sourceCase, compiledStamp)) {
+    // The assistant or the editor changed the compiled files (e.g. an S-bend the Case Model
+    // cannot describe). Recompiling would silently throw that work away.
+    compileNotes.push('Case files were edited after the Case Model compiled them; running them as edited. Changing the Case Model recompiles them.')
+  } else if (ENGINE !== 'docker') {
     let compiled: ReturnType<typeof compileCase>
     try { compiled = compileCase(readCaseModel(projectId, meta.name)) } catch (error) { throw new HttpError(422, error instanceof Error ? error.message : String(error)) }
     if (compiled) {
-      writeCompiledCase(sourceCase, compiled)
+      writeCompiledCase(sourceCase, compiled, compiledStamp)
       compileNotes.push(`Case compiled from the Case Model: ${compiled.summary.solver}, ${compiled.summary.backgroundCells} background cells, surface refinement level ${compiled.summary.surfaceLevel}.`)
       compileNotes.push(...compiled.warnings.map(w => `Note: ${w}`))
     }
@@ -1303,7 +1308,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     writeCaseModel(projectId, model)
     // Keep Case files in step with the model; an incomplete model (empty tunnel) compiles at run time instead.
     if (ENGINE !== 'docker' && readMeta(projectId)?.status !== 'running') {
-      try { const compiled = compileCase(model); if (compiled) writeCompiledCase(projectCaseDir(projectId), compiled) } catch { /* reported when the user runs */ }
+      try { const compiled = compileCase(model); if (compiled) writeCompiledCase(projectCaseDir(projectId), compiled, path.join(PROJECTS_DIR, projectId, 'compiled.json')) } catch { /* reported when the user runs */ }
     }
     respondJSON(res, 200, { model, issues: validateCaseModel(model) })
     return

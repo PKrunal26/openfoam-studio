@@ -7,6 +7,7 @@
  */
 import fs from 'fs'
 import path from 'path'
+import { createHash } from 'node:crypto'
 import type { CaseModel, MeshFineness } from '../caseModel/caseModel.js'
 import { partBounds, partsBounds, windTunnel, type Bounds, type Vec3 } from '../caseModel/geometry.js'
 import { solidsToStl } from './stl.js'
@@ -498,11 +499,41 @@ simulationType  laminar;
 }
 
 /** Replace a case folder's inputs (0/, constant/, system/) with a compiled case. LF endings. */
-export function writeCompiledCase(caseDir: string, compiled: CompiledCase): void {
+export function writeCompiledCase(caseDir: string, compiled: CompiledCase, stampPath?: string): void {
   for (const sub of ['0', 'constant', 'system']) fs.rmSync(path.join(caseDir, sub), { recursive: true, force: true })
   for (const [rel, text] of Object.entries(compiled.files)) {
     const target = path.join(caseDir, ...rel.split('/'))
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, text.replace(/\r\n/g, '\n'))
   }
+  if (stampPath) fs.writeFileSync(stampPath, JSON.stringify(caseFileHashes(caseDir), null, 2))
+}
+
+function caseFileHashes(caseDir: string): Record<string, string> {
+  const hashes: Record<string, string> = {}
+  const walk = (dir: string, rel: string) => {
+    if (!fs.existsSync(dir)) return
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), childRel)
+      else if (entry.isFile()) hashes[childRel] = createHash('sha256').update(fs.readFileSync(path.join(dir, entry.name))).digest('hex')
+    }
+  }
+  for (const sub of ['0', 'constant', 'system']) walk(path.join(caseDir, sub), sub)
+  return hashes
+}
+
+/**
+ * True when the case files differ from what the compiler last wrote: the assistant or the
+ * editor changed them (e.g. an S-bend blockMeshDict the Case Model cannot describe), so a
+ * run must not recompile over them. A case with no stamp was never compiled: not edited.
+ */
+export function caseEditedSinceCompile(caseDir: string, stampPath: string): boolean {
+  if (!fs.existsSync(stampPath)) return false
+  let stamp: Record<string, string>
+  try { stamp = JSON.parse(fs.readFileSync(stampPath, 'utf8')) } catch { return false }
+  const now = caseFileHashes(caseDir)
+  const keys = new Set([...Object.keys(stamp), ...Object.keys(now)])
+  for (const key of keys) if (stamp[key] !== now[key]) return true
+  return false
 }

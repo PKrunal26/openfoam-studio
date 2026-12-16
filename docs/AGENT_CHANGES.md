@@ -1132,3 +1132,18 @@ Use one entry per work session.
     regenerated, validation passed, run 3 converged in 129 iterations, `wallShearStress`
     written by ESI unchanged. Peak ground shear 1.8 × upstream at x = 7.9 m; reverse shear
     from x = 8.5 to 13.5 m.
+
+## 2026-12-16 — Assistant geometry edits survive the Case Model compiler
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: The user asked the assistant for an S-bend in the pipe-flow project; every mesh
+  came out straight. Root cause: on non-Docker engines each mesh/run recompiled the case from
+  the Case Model (`writeCompiledCase` wipes 0/constant/system), replacing the assistant's
+  3-block S-bend blockMeshDict with the model's straight 0.6 m pipe (run log: "Case compiled
+  from the Case Model… 768 background cells"). The Case Model cannot describe an S-bend.
+  - `writeCompiledCase` now records a hash of every file it wrote (`projects/<id>/compiled.json`).
+  - `caseEditedSinceCompile` compares the case to that stamp; a run skips the compile when the
+    files were edited since, and logs that it ran them as edited. Saving the Case Model still
+    recompiles (the model is then the source of truth again).
+- Files: `core/compiler/compileCase.ts`, `demo/server.ts`, `tests/unit/compiler/compiledStamp.test.ts`, `CLAUDE.md`
+- Verification: four new tests seen failing first; unit suite 498/498; typecheck clean.
