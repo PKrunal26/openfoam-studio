@@ -189,7 +189,7 @@ export function SettingsModal({ open, onClose }: Props) {
               <input disabled={busy} value={model} onChange={(e) => { setModel(e.target.value); setConnection(null) }} placeholder={providerInfo?.defaultModel || 'e.g. llama3.1:70b'} className="field-input font-mono text-[13px]" />
             )}
             {isCustomModel && (
-              <input disabled={busy} autoFocus aria-label="Custom model ID" value={customModel} onChange={(e) => { setCustomModel(e.target.value); setConnection(null) }} placeholder="Exact model ID, e.g. claude-sonnet-5" className="field-input mt-1 font-mono text-[13px]" />
+              <input disabled={busy} autoFocus aria-label="Custom model ID" value={customModel} onChange={(e) => { setCustomModel(e.target.value); setConnection(null) }} placeholder="Exact model ID, e.g. claude-opus-5-5" className="field-input mt-1 font-mono text-[13px]" />
             )}
           </label>
 

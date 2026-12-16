@@ -1077,3 +1077,20 @@ Use one entry per work session.
   residualControl ("SIMPLE solution converged in 233 iterations", endTime 500) and the
   run check failed it for not reaching endTime. `evaluateRunEvidence` now accepts that line
   as completion (`converged: true`); a run that stops early without it still fails. Test first.
+
+## 2026-12-16 — Settings save failed after reinstall; current Claude models
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary:
+  - The user's Settings save returned a generic 500. Every save wrote the API keys through
+    the Electron credential broker (macOS Keychain) even when no key changed. The preview app
+    is ad-hoc signed, so after each reinstall macOS asks again for Keychain access; the
+    broker timed out after 5 s. `writeConfig` now skips the keychain when the keys are
+    unchanged, and a keychain failure returns 503 with a plain reason
+    (`describeCredentialError`).
+  - Direct-API model list now offers the current generation: Claude Opus 5.5 (default),
+    Sonnet 5.5, Haiku 5.5, Fable 5.2. The Claude Code CLI keeps its aliases, which resolve to
+    `claude-sonnet-5-5` / `claude-opus-5-5` (checked with `claude -p --output-format json`).
+- Files: `core/setup/appConfig.ts`, `demo/server.ts`, `renderer/components/settings/SettingsModal.tsx`,
+  `tests/unit/appConfig.test.ts`
+- Verification: three new tests written first and seen failing; unit suite 489/489; typecheck clean.

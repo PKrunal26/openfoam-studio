@@ -40,7 +40,7 @@ export const DEFAULT_MODEL: Record<LLMProvider, string> = {
   // The claude CLI resolves aliases (sonnet/opus/haiku) to the current best
   // build of that tier, so we never ship a stale pinned ID for it.
   'claude-cli': 'sonnet',
-  anthropic: 'claude-sonnet-5',
+  anthropic: 'claude-opus-5-5',
   openai: 'gpt-5.2',
   google: 'gemini-3.8-flash',
   'openai-compatible': '',
@@ -54,11 +54,10 @@ export const MODEL_OPTIONS: Partial<Record<LLMProvider, ModelOption[]>> = {
     { id: 'haiku', label: 'Haiku (fastest)' },
   ],
   anthropic: [
-    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (account access required)' },
-    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (account access required)' },
-    { id: 'claude-sonnet-5', label: 'Claude Sonnet 5' },
-    { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' },
-    { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (recommended)' },
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (faster, cheaper)' },
+    { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (fastest)' },
+    { id: 'claude-fable-5-2', label: 'Claude Fable 5.2 (most capable, priciest)' },
   ],
   openai: [
     { id: 'gpt-5.2', label: 'GPT-5.2' },
@@ -135,17 +134,24 @@ function atomicWriteConfig(next: AppConfig): void {
   } finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary) }
 }
 
+function sortedKeys(keys: ProviderKeys): [string, string | undefined][] {
+  return Object.entries(keys).filter(([, value]) => value).sort(([a], [b]) => a.localeCompare(b))
+}
+
 export async function writeConfig(next: AppConfig): Promise<void> {
   const stored = { ...next }
   if (credentialStore) {
     const keys = { ...next.apiKeys }
     if (next.anthropicApiKey && !keys.anthropic) keys.anthropic = next.anthropicApiKey
     const previous = credentialStore.keys
-    await credentialStore.save(keys)
+    // Every keychain access can raise a macOS prompt (always after an ad-hoc signed reinstall);
+    // only touch it when a key actually changed.
+    const changed = JSON.stringify(sortedKeys(keys)) !== JSON.stringify(sortedKeys(previous))
+    if (changed) await credentialStore.save(keys)
     delete stored.apiKeys
     delete stored.anthropicApiKey
     try { atomicWriteConfig(stored) }
-    catch (error) { await credentialStore.save(previous); throw error }
+    catch (error) { if (changed) await credentialStore.save(previous); throw error }
     credentialStore.keys = keys
     return
   }
@@ -263,4 +269,11 @@ export function loadApiKeyIntoEnv(): void {
   if (process.env['ANTHROPIC_API_KEY'] && process.env['ANTHROPIC_API_KEY']!.trim()) return
   const key = cfg.apiKeys?.anthropic?.trim() || cfg.anthropicApiKey?.trim()
   if (key) process.env['ANTHROPIC_API_KEY'] = key
+}
+
+/** Plain-words reason for a keychain failure during a settings save, or null for other errors. */
+export function describeCredentialError(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!/credential broker|credential encryption|keychain|decrypt/i.test(message)) return null
+  return 'macOS Keychain did not answer. If a Keychain prompt is open, choose Always Allow, then save again.'
 }

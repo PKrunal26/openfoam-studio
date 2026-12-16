@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getActiveModel, getActiveProvider, getConfigPath, getProviderKey, readConfig, removeProviderKeys, setCredentialStore, writeConfig } from '../../core/setup/appConfig.js'
+import { DEFAULT_MODEL, MODEL_OPTIONS, describeCredentialError, getActiveModel, getActiveProvider, getConfigPath, getProviderKey, readConfig, removeProviderKeys, setCredentialStore, writeConfig } from '../../core/setup/appConfig.js'
 
 let directory: string
 beforeEach(() => {
@@ -57,10 +57,28 @@ describe('configuration durability and credentials', () => {
     expect(fs.readFileSync(getConfigPath(), 'utf8')).not.toContain('private-secret')
     expect(getProviderKey('anthropic')).toBe('private-secret')
   })
+  it('leaves the OS keychain alone when the keys did not change (switching to a CLI provider)', async () => {
+    const save = vi.fn(async () => { throw new Error('Credential broker timed out') })
+    setCredentialStore({ keys: { openai: 'kept' }, save })
+    await writeConfig({ ...readConfig(), llmProvider: 'claude-cli', llmModel: 'sonnet' })
+    expect(save).not.toHaveBeenCalled()
+    expect(readConfig()).toMatchObject({ llmProvider: 'claude-cli', llmModel: 'sonnet', apiKeys: { openai: 'kept' } })
+  })
   it('preserves config when the credential adapter rejects a save', async () => {
     await writeConfig({ llmProvider: 'openai' })
     setCredentialStore({ keys: {}, save: async () => { throw new Error('keychain locked') } })
     await expect(writeConfig({ llmProvider: 'google', apiKeys: { google: 'private-secret' } })).rejects.toThrow('keychain locked')
     expect(readConfig().llmProvider).toBe('openai')
+  })
+  it('explains keychain failures in plain words and leaves other errors alone', () => {
+    expect(describeCredentialError(new Error('Credential broker timed out'))).toMatch(/Keychain.*Always Allow/)
+    expect(describeCredentialError(new Error('OS credential encryption is unavailable. Unlock the system keychain and relaunch.'))).toMatch(/Keychain/)
+    expect(describeCredentialError(new Error('disk full'))).toBeNull()
+  })
+  it('offers the current Claude generation, newest Opus by default, and CLI aliases that track the latest', () => {
+    expect(DEFAULT_MODEL.anthropic).toBe('claude-opus-5-5')
+    expect(MODEL_OPTIONS.anthropic?.map((m) => m.id)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'])
+    expect(MODEL_OPTIONS.anthropic?.some((m) => /access required/i.test(m.label))).toBe(false)
+    expect(MODEL_OPTIONS['claude-cli']?.map((m) => m.id)).toEqual(['sonnet', 'opus', 'haiku'])
   })
 })

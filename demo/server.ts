@@ -40,6 +40,7 @@ import {
   PROVIDER_LABELS,
   type LLMProvider,
   type AppConfig,
+  describeCredentialError,
 } from '../core/setup/appConfig.js'
 import { runAllowedHostCommand } from '../core/setup/HostCommandRunner.js'
 import type { Message } from '../core/agent/types.js'
@@ -1139,6 +1140,15 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) throw new HttpError(400, 'Endpoint must be HTTP or HTTPS without embedded credentials')
     }
     const result = await serializeSettings(async () => {
+      try { return await saveSettings() } catch (error) {
+        const reason = describeCredentialError(error)
+        if (reason) throw new HttpError(503, reason)
+        throw error
+      }
+    })
+    respondJSON(res, 200, result)
+    return
+    async function saveSettings() {
       const prev = readConfig()
       let next: AppConfig = { ...prev }
       if (requestedProvider) next.llmProvider = requestedProvider as LLMProvider
@@ -1160,9 +1170,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (apiKey?.trim() && target === 'anthropic') process.env['ANTHROPIC_API_KEY'] = apiKey.trim()
       const hasAuth = effectiveProvider === 'codex-cli' ? await checkCodexAuthentication() : effectiveProvider === 'claude-cli' ? await checkClaudeAuthentication() : hasLLMAuth(next)
       return { ok: true, hasAuth }
-    })
-    respondJSON(res, 200, result)
-    return
+    }
   }
 
   const parts = url.pathname.split('/').filter(Boolean)
