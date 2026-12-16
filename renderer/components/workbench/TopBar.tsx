@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, Download, LifeBuoy, MessageSquare, Save, Settings } from 'lucide-react'
 import { Button, IconButton, Mark, Spinner, ViridisBand } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
+import { PreviewBadge } from '@/components/ui/PreviewBadge'
 
 function ExportMenu({ onExport, onSupport }: { onExport: () => void; onSupport: () => void }) {
   const [open, setOpen] = useState(false)
@@ -57,7 +58,7 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
 
   return (
     <header className="app-drag shrink-0">
-      <ViridisBand className="h-[3px]" />
+
       <div className="flex h-[52px] items-center gap-3 border-b pl-4 pr-2 text-[13px]">
         <span className="titlebar-inset titlebar-inset--start" aria-hidden />
         <button type="button" className="-ml-[5px] flex h-9 w-9 shrink-0 items-center justify-center transition-colors hover:bg-wash" onClick={onHome} title="All projects" aria-label="All projects"><Mark size={26} /></button>
@@ -88,6 +89,7 @@ export function TopBar({ projectName, solver, onHome, onRename, onExport, onSupp
           {solver && <span className="hidden shrink-0 bg-wash px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2 lg:block" title="Solver module from system/controlDict">{solver}</span>}
         </nav>
         <div className="flex-1" />
+        <PreviewBadge className="hidden md:inline-flex" />
         {status && <span className={cn('hidden items-center gap-2 whitespace-nowrap md:flex', status.tone === 'bad' ? 'text-bad' : status.tone === 'primary' ? 'text-primary-ink' : 'text-ink-3')}>{status.tone === 'primary' && <Spinner size={13} />}{status.text}</span>}
         {dirtyCount > 0 && onSaveAll && (
           <Button variant="outline" size="sm" onClick={onSaveAll} disabled={saving} title="Save every edited file">

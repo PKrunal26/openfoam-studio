@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Box, FileCode, Play, Square } from 'lucide-react'
+import { BookOpen, Box, Braces, FileCode, Play, Square } from 'lucide-react'
 import { SECTION_LABELS } from '@/lib/foam/deriveSetup'
 import { retryCaseTexts, type SetupState } from '@/hooks/useSetup'
 import * as api from '@/lib/api'
@@ -32,9 +32,8 @@ function Row({ icon, label, selected, onClick, trailing, indent, title }: {
   icon?: ReactNode; label: ReactNode; selected?: boolean; onClick: () => void; trailing?: ReactNode; indent?: boolean; title?: string
 }) {
   return (
-    <div className={cn('group relative flex h-8 items-center', selected ? 'bg-primary-tint' : 'hover:bg-wash')}>
-      {selected && <span className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
-      <button type="button" title={title} aria-current={selected ? 'true' : undefined} onClick={onClick} className={cn('flex h-full min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-[13.5px]', indent ? 'pl-9' : 'pl-4', selected && 'font-medium')}>
+    <div className={cn('group relative mx-2 flex h-8 items-center rounded-lg', selected ? 'bg-primary-tint' : 'hover:bg-wash')}>
+      <button type="button" title={title} aria-current={selected ? 'true' : undefined} onClick={onClick} className={cn('flex h-full min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-[13.5px]', indent ? 'pl-7' : 'pl-2.5', selected && 'font-medium')}>
         {icon && <span className={cn('flex w-4 shrink-0 justify-center', selected ? 'text-primary-ink' : 'text-ink-3')}>{icon}</span>}
         <span className="truncate">{label}</span>
       </button>
@@ -85,6 +84,10 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
   return (
     <nav className="flex h-full w-[256px] shrink-0 flex-col border-r bg-paper" aria-label="Case">
       <div className="min-h-0 flex-1 overflow-y-auto pt-2">
+        <Group label="Simulation">
+          <Row icon={<Braces size={15} strokeWidth={1.75} />} label="Case Model" title="The whole simulation as one description" selected={selection.kind === 'model'} onClick={() => select({ kind: 'model' })} />
+        </Group>
+
         <Group label="Geometry">
           <Row icon={<Box size={15} strokeWidth={1.75} />} label="Mesh and patches" selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
         </Group>
@@ -156,6 +159,10 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
               <div className="absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-wash-2"><div className="ofs-indeterminate h-full w-1/3 bg-primary" /></div>
             </div>
           )}
+        </Group>
+
+        <Group label="Learn">
+          <Row icon={<BookOpen size={15} strokeWidth={1.75} />} label="Guided lessons" selected={selection.kind === 'learn'} onClick={() => select({ kind: 'learn' })} />
         </Group>
       </div>
 

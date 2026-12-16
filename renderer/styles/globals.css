@@ -23,31 +23,31 @@
 
   /* Sheet and ink: neutrals lean slightly toward the teal */
   --paper: #ffffff;
-  --wash: #f4f7f7;
-  --wash-2: #eaefef;
-  --line: #e1e7e8;
-  --line-strong: #c5cfd1;
-  --ink: #0e1518;
-  --ink-2: #3b484d;
-  --ink-3: #68777c;
-  --ink-4: #98a5a9;
+  --wash: #f5f5f7;
+  --wash-2: #ebebf0;
+  --line: #e5e5ea;
+  --line-strong: #d2d2d7;
+  --ink: #1d1d1f;
+  --ink-2: #424245;
+  --ink-3: #6e6e73;
+  --ink-4: #a1a1a6;
 
   /* Primary: the middle of the colormap, darkened for text contrast */
-  --primary: #177e7a;
-  --primary-hover: #116562;
-  --primary-tint: #e2f2f1;
-  --primary-ink: #0d5552;
+  --primary: #0071e3;
+  --primary-hover: #0062c4;
+  --primary-tint: #e8f2fd;
+  --primary-ink: #0050a8;
 
   /* Meaning, kept apart from the brand hues */
-  --ok: #2c9a53;
+  --ok: #248a3d;
   --ok-tint: #e4f4ea;
   --warn: #a96a09;
   --warn-tint: #fdf5dd;
-  --bad: #c4352b;
+  --bad: #d70015;
   --bad-tint: #fcebe9;
 
   /* Legacy shadcn names, aliased so older markup adopts the sheet */
-  --radius: 0px;
+  --radius: 8px;
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--paper);
@@ -129,13 +129,13 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --shadow-pop: 0 1px 0 rgb(14 21 24 / 0.04), 0 8px 28px rgb(14 21 24 / 0.12);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "IBM Plex Sans", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "IBM Plex Mono", "Liberation Mono", monospace;
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.12);
 }
 
 @layer base {
@@ -198,9 +198,9 @@
 @layer components {
   /* Type roles */
   .t-display {
-    font-family: var(--font-sans);
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.022em;
     line-height: 1.1;
   }
   .t-title {
@@ -211,11 +211,10 @@
   }
   /* Small uppercase mono label that names a group */
   .t-eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.003em;
     color: var(--ink-3);
   }
   .t-mono {
@@ -226,6 +225,7 @@
 
   /* Floating surfaces (menus, toasts, viewport tools): the only things with a shadow */
   .pop {
+    border-radius: 12px;
     background: var(--paper);
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow-pop);
@@ -233,6 +233,7 @@
 
   /* Text inputs share one look: hairline box, ink border on hover, primary on focus */
   .field-input {
+    border-radius: 8px;
     height: 2.25rem;
     width: 100%;
     border: 1px solid var(--line-strong);

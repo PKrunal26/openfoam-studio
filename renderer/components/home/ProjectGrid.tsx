@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Plus, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react'
+import { ArrowUpRight, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react'
 import * as api from '@/lib/api'
 import { navigate } from '@/lib/router'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { cn } from '@/lib/cn'
-import { Button, Notice, Readout, Spinner, ViridisBand, Wordmark, pad2 } from '@/components/ui/primitives'
+import { Button, Notice, Spinner, Wordmark, pad2 } from '@/components/ui/primitives'
+import { PreviewBadge } from '@/components/ui/PreviewBadge'
+import { ScenarioCards } from './ScenarioCards'
+import { scenarioById, type ScenarioId } from '@/lib/caseModel'
 
 interface Props {
   onOpenSettings: () => void
@@ -48,6 +51,7 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [scenarioBusy, setScenarioBusy] = useState<ScenarioId | null>(null)
   const [name, setName] = useState('')
   const [prompt, setPrompt] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -93,6 +97,14 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
     finally { setBusy(false) }
   }
 
+  const onScenario = async (id: ScenarioId) => {
+    if (busy || scenarioBusy) return
+    setScenarioBusy(id); setError(null)
+    try { const p = await api.createProject(scenarioById(id)?.title ?? 'New simulation', '', undefined, id); navigate({ name: 'project', id: p.id }) }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    finally { setScenarioBusy(null) }
+  }
+
   const onImport = async (file: File | undefined) => {
     if (!file || busy) return
     setBusy(true); setError(null)
@@ -116,16 +128,15 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
   }
 
   const cancelCreate = () => { setCreating(false); setName(''); setPrompt('') }
-  const showStarter = !loading && (projects.length === 0 || !!inspectMode)
 
   return (
     <div className="flex h-full flex-col bg-paper text-ink">
       <div className="app-drag shrink-0">
-        <ViridisBand className="h-[3px]" />
         <header className="flex h-[52px] items-center gap-5 border-b px-5">
           <span className="titlebar-inset titlebar-inset--start -mr-5" aria-hidden />
           <Wordmark />
           <div className="flex-1" />
+          <PreviewBadge />
           <Button variant="ghost" size="sm" className="font-normal text-ink-3" onClick={onOpenSettings}><SettingsIcon size={15} /> Settings</Button>
           <span className="titlebar-inset titlebar-inset--end -ml-5" aria-hidden />
         </header>
@@ -155,18 +166,17 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
             </Notice>
           )}
 
-          <p className="t-eyebrow">OpenFOAM 13 · on this computer</p>
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-            <h1 className="t-display text-[52px]">Projects</h1>
-            <div className="flex items-center gap-2 pb-1.5">
-              <input ref={importInput} type="file" accept=".json,application/json" className="hidden" aria-label="Choose project export" onChange={(e) => void onImport(e.target.files?.[0])} />
-              <Button disabled={busy} onClick={() => importInput.current?.click()}><Upload size={15} /> Import</Button>
-              <Button variant="primary" onClick={() => setCreating(true)}><Plus size={15} /> New project</Button>
-            </div>
+          <div className="pt-6 text-center">
+            <h1 className="t-display text-[clamp(36px,5vw,52px)]">What do you want to simulate?</h1>
+            <p className="mx-auto mt-3 max-w-[520px] text-[19px] leading-snug text-ink-3">Pick a starting point. Shape it, set the flow, press Run.</p>
           </div>
-          <p className="mt-3 max-w-[560px] text-[15px] leading-relaxed text-ink-2">
-            Describe a flow in plain English. The assistant writes the case, you review it as forms or as files, and every run keeps its fields, residuals and log.
-          </p>
+          <div className="mt-10"><ScenarioCards busyId={scenarioBusy} onPick={(id) => void onScenario(id)} /></div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[14px]">
+            <input ref={importInput} type="file" accept=".json,application/json" className="hidden" aria-label="Choose project export" onChange={(e) => void onImport(e.target.files?.[0])} />
+            <button type="button" className="text-primary hover:underline" onClick={() => setCreating(true)}>Describe it in words instead</button>
+            <button type="button" className="text-primary hover:underline" disabled={busy} onClick={() => importInput.current?.click()}><Upload size={13} className="mr-1 inline" />Import a project</button>
+            <button type="button" className="text-primary hover:underline" disabled={busy} onClick={() => void onStarter('solved-cavity')}>Open the solved example</button>
+          </div>
 
           {error && !confirmDelete && (
             <Notice tone="error" className="mt-8 flex items-center justify-between gap-3">
@@ -197,35 +207,12 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
             </section>
           )}
 
-          {showStarter && (
-            <section className="mt-10 grid gap-10 border-t pt-10 lg:grid-cols-[1.3fr_1fr]">
-              <div>
-                <p className="t-eyebrow">Your first simulation</p>
-                <h2 className="t-title mt-2 text-[28px]">From a case to a flow field.</h2>
-                <p className="mt-3 max-w-lg text-[14.5px] leading-relaxed text-ink-2">Start with a small, editable lid-driven cavity. Review the inputs, check the mesh, solve locally, then look at the velocity and the residuals.</p>
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <Button variant="primary" size="lg" disabled={busy} onClick={() => void onStarter()}>{busy ? <><Spinner size={15} /> Creating the case</> : 'Start the cavity'}</Button>
-                  <Button variant="ghost" disabled={busy} onClick={() => void onStarter('solved-cavity')}>Inspect the solved example</Button>
-                </div>
-                <p className="mt-3 text-[12.5px] text-ink-3">The cavity writes case files locally, with no AI request. The solved example is reference data and runs nothing.</p>
-              </div>
-              <div className="bg-wash p-6">
-                <p className="t-eyebrow">Simulation brief</p>
-                <div className="mt-3">
-                  <Readout label="Physics" value="Laminar, incompressible" />
-                  <Readout label="Reynolds number" value="100" />
-                  <Readout label="Geometry" value="Square cavity, 2D" />
-                  <Readout label="Boundaries" value="Moving lid, fixed walls" />
-                </div>
-                <p className="mt-4 text-[12.5px] leading-relaxed text-ink-3">This alpha demonstrates OpenFOAM 13 setup and execution. Check benchmark evidence before drawing engineering conclusions; other physics are experimental.</p>
-              </div>
-            </section>
-          )}
-
           {loading && <div className="mt-12 flex items-center gap-3 text-ink-3"><Spinner /> Loading projects</div>}
 
           {!loading && projects.length > 0 && (
-            <ul className="mt-10 grid gap-x-8 gap-y-12 border-t pt-10 sm:grid-cols-2 lg:grid-cols-3">
+            <>
+            <h2 className="t-title mt-16 text-[24px]">Your projects</h2>
+            <ul className="mt-6 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
               {projects.map((p, index) => {
                 const status = STATUS[p.status] ?? STATUS.idle
                 return (
@@ -238,7 +225,7 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
                     onClick={() => navigate({ name: 'project', id: p.id })}
                     className="group relative flex cursor-pointer flex-col outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4"
                   >
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-wash">
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-wash">
                       <ProjectThumbnail id={p.id} capturedAt={p.thumbnailAt} />
                       <span className="absolute left-0 top-0 bg-paper px-2.5 py-1.5 font-mono text-[12px] font-medium">{pad2(index + 1)}</span>
                       <button
@@ -267,10 +254,7 @@ export function ProjectGrid({ onOpenSettings, inspectMode, onOpenSetup }: Props)
                 )
               })}
             </ul>
-          )}
-
-          {!loading && projects.length === 0 && !creating && !showStarter && (
-            <p className="mt-10 border-t pt-10 text-ink-3">Your projects appear here.</p>
+            </>
           )}
         </div>
       </main>

@@ -18,6 +18,9 @@ import { runCodexAgent } from '../core/agent/CodexAgentRunner.js'
 import { repairHealthChecks, runHealthChecks } from '../core/health.js'
 import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMAGE } from '../core/docker/CommandRunner.js'
 import { classifyVtkFile, buildVtkSeries } from '../core/postprocess/vtkSeries.js'
+import { resolveEngineKind, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
+import { createDemoExecutor } from '../core/engine/demoExecutor.js'
+import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
   loadApiKeyIntoEnv,
   initializeCredentialStore,
@@ -147,6 +150,15 @@ const docker = new Docker(
   process.platform === 'win32' ? { socketPath: '//./pipe/docker_engine' } : {}
 )
 
+// Which engine executes OpenFOAM commands (OFS_ENGINE=demo|docker; demo by default
+// on the native/esi preview line). Every run and export goes through `execute`.
+const ENGINE = resolveEngineKind(process.env)
+const demoExecutor = createDemoExecutor({ referenceDir: path.join(PROJECT_ROOT, 'demo', 'starters', 'solved-cavity') })
+const execute: CommandExecutor = ENGINE === 'demo'
+  ? demoExecutor
+  : (options) => runDockerCommand(docker, options)
+console.log(`[server] Engine: ${engineInfo(ENGINE).label}`)
+
 // Load persisted ANTHROPIC_API_KEY (from user-facing settings) into process.env
 // so selected provider invocations can authenticate.
 await initializeCredentialStore()
@@ -169,6 +181,14 @@ interface ProjectMeta {
 }
 
 function projectCaseDir(id: string) { return path.join(PROJECTS_DIR, id, 'case') }
+function projectModelPath(id: string) { return path.join(PROJECTS_DIR, id, 'project.json') }
+/** The project's Case Model; projects made before it existed get the cavity default (not saved until edited). */
+function readCaseModel(id: string, name: string): CaseModel {
+  const file = projectModelPath(id)
+  if (!fs.existsSync(file)) return createCaseModel('teaching-cavity', name)
+  return parseCaseModel(JSON.parse(fs.readFileSync(file, 'utf8')))
+}
+function writeCaseModel(id: string, model: CaseModel) { atomicWrite(projectModelPath(id), JSON.stringify(model, null, 2) + '\n') }
 function projectMetaPath(id: string) { return path.join(PROJECTS_DIR, id, 'meta.json') }
 function projectRunsJsonl(id: string) { return path.join(PROJECTS_DIR, id, 'runs.jsonl') }
 function projectCommandsJsonl(id: string) { return path.join(PROJECTS_DIR, id, 'commands.jsonl') }
@@ -462,11 +482,11 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     ...(meshOnly ? { kind: 'mesh' as const } : {}),
     exits: [],
     inputRevision,
-    image: OPENFOAM_IMAGE,
+    image: ENGINE === 'demo' ? 'demo-engine' : OPENFOAM_IMAGE,
     provider: getActiveProvider(),
     model: getActiveModel(),
   }
-  try { runRecord.imageDigest = (await Promise.race([docker.getImage(OPENFOAM_IMAGE).inspect(), new Promise<never>((_, reject) => { const timer = setTimeout(() => reject(new Error('Image inspection timed out')), 5_000); timer.unref() })])).Id } catch { /* execution reports image failure */ }
+  if (ENGINE === 'docker') try { runRecord.imageDigest = (await Promise.race([docker.getImage(OPENFOAM_IMAGE).inspect(), new Promise<never>((_, reject) => { const timer = setTimeout(() => reject(new Error('Image inspection timed out')), 5_000); timer.unref() })])).Id } catch { /* execution reports image failure */ }
   signal.throwIfAborted()
   appendJsonl(projectRunsJsonl(projectId), runRecord)
   try {
@@ -544,7 +564,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     const cmdStart = Date.now()
     const commandLines: string[] = []
     try {
-      let exitCode = await runDockerCommand(docker, {
+      let exitCode = await execute({
         command: cmd,
         args,
         caseDir,
@@ -603,7 +623,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
             sseWrite(res, { type: 'log', line: retryLine })
             writeRunLog(retryLine)
             try {
-              const retryExit = await runDockerCommand(docker, {
+              const retryExit = await execute({
                 command: 'foamToVTK',
                 args: retryArgs,
                 caseDir,
@@ -783,7 +803,7 @@ async function handlePostprocess(projectId: string, req: http.IncomingMessage, r
   sseWrite(res, { type: 'log', line: `\n> foamToVTK ${args.join(' ')}` })
   const cmdStart = Date.now()
   try {
-    const exitCode = await runDockerCommand(docker, {
+    const exitCode = await execute({
       command: 'foamToVTK',
       args,
       caseDir,
@@ -999,7 +1019,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     return
   }
   if (req.method === 'GET' && url.pathname === '/health') {
-    respondJSON(res, 200, await runHealthChecks(docker))
+    // The demo engine needs neither Docker nor an AI provider: the AI is optional.
+    if (ENGINE === 'demo') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: 'Demo engine (preview build, no Docker needed)', pass: true, fix: '', canAutoFix: false }] })
+    else respondJSON(res, 200, await runHealthChecks(docker))
+    return
+  }
+  if (req.method === 'GET' && url.pathname === '/api/engine') {
+    respondJSON(res, 200, { ...engineInfo(ENGINE), preview: process.env['OFS_PREVIEW'] ?? 'P0' })
     return
   }
 
@@ -1123,10 +1149,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (parts.length === 2 && req.method === 'GET') { respondJSON(res, 200, listProjects().map(withThumbnail)); return }
   if (parts.length === 2 && req.method === 'POST') {
     const payload = parseObject(await readBody(req))
-    checkPayloadKeys(payload, ['name', 'prompt', 'starter'])
+    checkPayloadKeys(payload, ['name', 'prompt', 'starter', 'scenario'])
     const name = stringField(payload, 'name', 120)?.trim() || 'New Simulation'
     const prompt = stringField(payload, 'prompt')?.trim() ?? ''
-    const starter = stringField(payload, 'starter', 40)
+    const scenario = stringField(payload, 'scenario', 40)
+    if (scenario !== undefined && !scenarioById(scenario)) throw new HttpError(400, 'Unknown scenario')
+    // Until the case compiler lands (phase 3) every scenario starts from the cavity case.
+    const starter = scenario !== undefined ? 'cavity' : stringField(payload, 'starter', 40)
     if (starter !== undefined && starter !== 'cavity' && starter !== 'solved-cavity') throw new HttpError(400, 'Unknown starter')
     const id = randomUUID().slice(0, 8)
     const caseDir = projectCaseDir(id)
@@ -1155,6 +1184,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         }
       }
       writeMeta(id, meta)
+      if (scenario !== undefined) writeCaseModel(id, createCaseModel(scenario as ScenarioId, name))
     } catch (error) { fs.rmSync(path.join(PROJECTS_DIR, id), { recursive: true, force: true }); throw error }
     respondJSON(res, 201, meta)
     return
@@ -1212,6 +1242,19 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   }
 
   if (!action && parts.length === 3 && req.method === 'GET') { respondJSON(res, 200, meta); return }
+  if (action === 'model' && parts.length === 4 && req.method === 'GET') {
+    const model = readCaseModel(projectId, meta.name)
+    respondJSON(res, 200, { model, issues: validateCaseModel(model) })
+    return
+  }
+  if (action === 'model' && parts.length === 4 && req.method === 'PUT') {
+    let model: CaseModel
+    try { model = parseCaseModel(parseObject(await readBody(req))) }
+    catch (error) { throw new HttpError(400, error instanceof Error ? error.message : 'Invalid Case Model') }
+    writeCaseModel(projectId, model)
+    respondJSON(res, 200, { model, issues: validateCaseModel(model) })
+    return
+  }
   if (!action && parts.length === 3 && req.method === 'PATCH') {
     const payload = parseObject(await readBody(req))
     checkPayloadKeys(payload, ['name'])

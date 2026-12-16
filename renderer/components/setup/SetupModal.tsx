@@ -13,6 +13,7 @@ const PRIORITY_ORDER: api.HealthCheckName[] = ['backend', 'docker', 'image', 'co
 
 const TITLES: Record<api.HealthCheckName, string> = {
   backend: 'Application connection',
+  engine: 'Simulation engine',
   docker: 'Docker Desktop',
   image: 'OpenFOAM on Docker',
   codex_cli: 'Codex CLI',

@@ -10,6 +10,8 @@ export type Selection =
   | { kind: 'setup'; itemId: string }
   | { kind: 'files'; path?: string }
   | { kind: 'run'; runId: string; view: RunView }
+  | { kind: 'model' }
+  | { kind: 'learn' }
 
 interface WorkbenchState {
   selection: Selection

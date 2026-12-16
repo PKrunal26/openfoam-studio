@@ -28,7 +28,7 @@ import { OPENFOAM_IMAGE } from './docker/CommandRunner.js'
 // Types
 // ---------------------------------------------------------------------------
 
-export type HealthCheckName = 'docker' | 'image' | 'codex_cli' | 'codex_auth' | 'claude_cli' | 'claude_auth'
+export type HealthCheckName = 'engine' | 'docker' | 'image' | 'codex_cli' | 'codex_auth' | 'claude_cli' | 'claude_auth'
 
 export interface HealthCheck {
   name: HealthCheckName

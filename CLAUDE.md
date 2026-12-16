@@ -11,7 +11,7 @@ renderer/               Vite + React + TS frontend, Classroom design (Zustand, M
 demo/server.ts          HTTP server on port 3456 — REST API + SSE streaming, serves renderer/dist/
 demo/electron-main.cjs  Electron entry point — spawns server.ts as child process; hidden title bar (renderer header drags)
 demo/projects/<id>/     Persistence: meta.json + case/ + runs.jsonl + commands.jsonl + runs/<runId>.log
-core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths)
+core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths, engine/ Demo executor, caseModel/ project.json schema)
 tests/                  Stage-gated, never skip stages · spikes/ = throwaway experiments, never packaged (claude-plugin-probe)
 wiki/                   CFD knowledge base in markdown, no vector DB — shipped inside packaged builds
 docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run scrape:docs` to populate)
@@ -22,7 +22,7 @@ Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitiv
 Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
-OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env)
+OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker. Branch native/esi moves to native ESI OpenFOAM; plan docs/plans/2026-12-16-native-esi.md
 dockerode (Docker SDK for Node)
 Results: own legacy-VTK parser + engine in renderer/lib/vtk/ (React never imports vtk.js); Setup forms derive from case dicts via renderer/lib/foam/
 
@@ -42,7 +42,7 @@ present in both release workflows' `paths:` filters or that platform ships stale
 
 ## Key API surface (demo/server.ts)
 GET  /api/projects                    list all projects
-POST /api/projects                    create project → {id, name, status, createdAt}
+POST /api/projects                    create project → {id, name, status, createdAt}; body {scenario} also writes project.json (Case Model)
 GET  /api/projects/:id                get project meta
 DELETE /api/projects/:id              delete project
 GET  /api/projects/:id/files          list case files → [{relPath}]
@@ -60,7 +60,7 @@ GET|PUT /api/projects/:id/thumbnail   grid thumbnail (JPEG ≤512 KB); POST /set
 DELETE /api/projects/:id/messages     clear chat history
 GET  /settings                        current BYOK provider + model + redacted key flags
 POST /settings                        update provider, model, API key, customBaseURL
-POST /settings/api-key                back-compat: set raw Anthropic key (old clients)
+POST /settings/api-key                back-compat: set raw Anthropic key (old clients); GET /api/engine engine + preview milestone; GET|PUT /api/projects/:id/model Case Model + issues
 
 ## Current stage: STAGES 0–5 COMPLETE
 

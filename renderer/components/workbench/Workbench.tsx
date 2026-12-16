@@ -17,6 +17,8 @@ import { Sidebar, type RunAction } from './Sidebar'
 import { SetupInspector } from './SetupInspector'
 import { boundaryKeys, GeometryViewport, GeometryWorkspace, MeshActionContext } from './GeometryView'
 import { CaseFilesView } from './CaseFilesView'
+import { CaseModelView } from './CaseModelView'
+import { LearnView } from './LearnView'
 import { ResultsWorkspace } from './ResultsWorkspace'
 import { CommandsView, ConvergenceView, LogView, RunHeader, hasFields } from './RunViews'
 
@@ -280,6 +282,8 @@ function Content({ selection, setup, assistantOpen, onOpenAssistant }: {
 
   if (selection.kind === 'geometry') return <GeometryWorkspace setup={setup} reloadKey={reloadKey} />
   if (selection.kind === 'files') return <CaseFilesView path={selection.path} />
+  if (selection.kind === 'model') return <CaseModelView />
+  if (selection.kind === 'learn') return <LearnView />
 
   if (selection.kind === 'setup') {
     const patch = selection.itemId.startsWith('bc:') ? selection.itemId.slice(3) : null

@@ -8,6 +8,19 @@
 
 ---
 
+## Native ESI app, phase by phase — 2026-12-16
+
+Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.claude/worktrees/native-esi`).
+
+- `done` · P0 engine seam: `core/engine` (OFS_ENGINE demo|docker, Demo executor), server wired
+- `done` · P0 Case Model: `core/caseModel`, `project.json`, GET/PUT `/api/projects/:id/model`, scenarios
+- `done` · P0 UI: Apple-style tokens, scenario cards on Home, Case Model view, Learn placeholder, Preview badge
+- `in-progress` · P0 DMG built and handed over
+- `pending` · P1 Geometry Studio (three.js + Manifold primitives into the Case Model)
+- `pending` · P2 native ESI engine on Mac via the openfoam-app bundle
+- `pending` · P3 case compiler + snappyHexMesh + simpleFoam on the user's shape
+- `pending` · P4 Windows; P5 heat/mixing, parts, STEP, AI on the Case Model; P6 more solvers
+
 ## UI fixes and public-alpha distribution — 2026-12-08
 
 Plan: `docs/plans/2026-12-08-ui-and-distribution.md`. Audience: public alpha; AWS credit $1,000.

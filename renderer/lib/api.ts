@@ -1,4 +1,5 @@
 import { backendFetch } from './backendFetch'
+import type { CaseModel, CaseModelIssue, ScenarioId } from './caseModel'
 import { backendUrl } from './backendUrl'
 
 export interface ProjectMeta {
@@ -54,11 +55,11 @@ export async function listProjects(): Promise<ProjectMeta[]> {
   return jsonOr<ProjectMeta[]>(res, [])
 }
 
-export async function createProject(name: string, prompt: string, starter?: 'cavity' | 'solved-cavity'): Promise<ProjectMeta> {
+export async function createProject(name: string, prompt: string, starter?: 'cavity' | 'solved-cavity', scenario?: ScenarioId): Promise<ProjectMeta> {
   const res = await backendFetch(backendUrl('/api/projects'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, prompt, starter }),
+    body: JSON.stringify(scenario ? { name, prompt, scenario } : { name, prompt, starter }),
   })
   if (!res.ok) throw new Error(`Failed to create project: ${res.status}`)
   return res.json()
@@ -215,7 +216,7 @@ export function vtkFileUrl(id: string, relPath: string, runId?: string | null): 
   return backendUrl(`/api/projects/${id}/vtk/file?path=${encodeURIComponent(relPath)}${runId ? `&runId=${encodeURIComponent(runId)}` : ''}`)
 }
 
-export type HealthCheckName = 'backend' | 'docker' | 'image' | 'codex_cli' | 'codex_auth' | 'claude_cli' | 'claude_auth'
+export type HealthCheckName = 'backend' | 'engine' | 'docker' | 'image' | 'codex_cli' | 'codex_auth' | 'claude_cli' | 'claude_auth'
 
 export interface HealthCheck {
   name: HealthCheckName
@@ -292,5 +293,44 @@ export function projectSupportUrl(id: string): string { return backendUrl(`/api/
 export async function renameProject(id: string, name: string): Promise<ProjectMeta> {
   const res = await backendFetch(backendUrl(`/api/projects/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
   if (!res.ok) throw new Error(`Could not rename project: ${res.status}`)
+  return res.json()
+}
+
+// ── Engine + Case Model (native/esi preview line) ────────────────────────────
+
+export interface EngineInfo {
+  kind: 'demo' | 'docker'
+  label: string
+  detail: string
+  /** True when results are recorded data rather than a real solve. */
+  simulated: boolean
+  /** Preview milestone this build belongs to, e.g. "P0". */
+  preview: string
+}
+
+export async function getEngine(): Promise<EngineInfo> {
+  const res = await backendFetch(backendUrl('/api/engine'))
+  if (!res.ok) throw new Error(`Engine info failed: ${res.status}`)
+  return res.json()
+}
+
+export interface CaseModelResponse { model: CaseModel; issues: CaseModelIssue[] }
+
+export async function getCaseModel(id: string): Promise<CaseModelResponse> {
+  const res = await backendFetch(backendUrl(`/api/projects/${id}/model`))
+  if (!res.ok) throw new Error(`Failed to load the Case Model: ${res.status}`)
+  return res.json()
+}
+
+export async function saveCaseModel(id: string, model: CaseModel): Promise<CaseModelResponse> {
+  const res = await backendFetch(backendUrl(`/api/projects/${id}/model`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(model),
+  })
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null) as { error?: string } | null
+    throw new Error(detail?.error ?? `Failed to save the Case Model: ${res.status}`)
+  }
   return res.json()
 }

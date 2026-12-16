@@ -860,3 +860,32 @@ Use one entry per work session.
 - Files: `tests/unit/pluginProbe.test.ts`, `spikes/claude-plugin-probe/ofs-probe/hooks/register.test.tsx` (new), `spikes/claude-plugin-probe/RESULTS.md`, `vitest.config.ts`, `docs/TODO.md`, `docs/AGENT_CHANGES.md`
 - Verification: probe server 11/11, mod 3/3, unit suite 405/405. Three headless runs cost about $0.04 in total.
 - Notes: Visual rendering (MCP App, Browser pane click, side pane picture, progress display, elicitation dialog) still needs a person in the desktop Code tab, a terminal and VS Code.
+
+## 2026-12-16 — Native ESI P0: Demo engine, Case Model, Apple-style shell
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: First phase of the native ESI plan. The run pipeline now goes through one
+  `CommandExecutor`; `OFS_ENGINE=demo` (the default) replays recorded cavity output
+  (blockMesh, checkMesh, a decaying residual log, the final time folder, VTK) so the app
+  runs and shows results with no Docker. `OFS_ENGINE=docker` keeps the old path. Added the
+  Case Model (`project.json`): three scenarios, validation, Reynolds number, GET/PUT
+  routes, written when a project is created from a scenario. UI: system font, Apple-style
+  greys and blue, rounded controls; Home opens on three scenario cards; Workbench gains
+  Case Model (form + live JSON) and a Learn placeholder; a "Preview P0 · Demo engine"
+  badge shows on Home and in the top bar. `/health` passes in demo mode.
+- Files: `core/engine/{engine,demoExecutor,demoLog}.ts`, `core/caseModel/caseModel.ts`,
+  `core/health.ts`, `demo/server.ts`, `renderer/lib/{api,caseModel}.ts`,
+  `renderer/hooks/useEngine.ts`, `renderer/components/ui/{PreviewBadge,primitives}.tsx`,
+  `renderer/components/home/{ScenarioCards,ProjectGrid}.tsx`,
+  `renderer/components/workbench/{CaseModelView,LearnView,Sidebar,TopBar,Workbench}.tsx`,
+  `renderer/components/setup/SetupModal.tsx`, `renderer/store/useWorkbenchStore.ts`,
+  `renderer/styles/globals.css`, `tests/unit/engine/demoEngine.test.ts`,
+  `tests/unit/caseModel.test.ts`, `docs/plans/2026-12-16-native-esi.md`, `docs/TODO.md`, `CLAUDE.md`
+- Verification: new tests written first and seen failing; unit suite 417/417; typecheck clean;
+  in the browser a demo run streamed its log and opened the cavity field in Results, the
+  scenario project opened the Case Model with Re 666,667 and live JSON.
+- Packaging: preview DMGs are built with `-c.extraMetadata.ofsPreview=P0` (plus a Preview
+  productName/appId). `demo/electron-main.cjs` reads `ofsPreview`: own data folder
+  ("OpenFOAM Studio Preview"), port 3466, OFS_ENGINE=demo, so an installed release is untouched.
+- Notes: the Case Model is not yet compiled into the case; runs use the recorded cavity
+  regardless of scenario (labelled in the UI). Compiler arrives in P3.

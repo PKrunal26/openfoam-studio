@@ -6,10 +6,19 @@ const http = require('http')
 const path = require('path')
 const fs = require('fs')
 const { randomBytes, randomUUID } = require('crypto')
-const VERSION = require('../package.json').version
+const PACKAGE = require('../package.json')
+const VERSION = PACKAGE.version
 const SERVER_TOKEN = randomBytes(32).toString('hex')
 
-const PORT = 3456
+// Preview builds (native/esi phases) carry `ofsPreview` via electron-builder
+// extraMetadata. They get their own data folder and port so they never open or
+// adopt the projects and backend of an installed OpenFOAM Studio.
+const PREVIEW = typeof PACKAGE.ofsPreview === 'string' ? PACKAGE.ofsPreview : null
+const PORT = PREVIEW ? 3466 : 3456
+if (PREVIEW && !process.env.OFS_CONFIG_DIR) {
+  app.setName('OpenFOAM Studio Preview')
+  app.setPath('userData', path.join(app.getPath('appData'), 'OpenFOAM Studio Preview'))
+}
 let serverProc = null
 let serverFailure = null
 let mainWindow = null
@@ -171,6 +180,8 @@ function startServer() {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
       OFS_CONFIG_DIR: app.getPath('userData'),
+      OFS_PORT: String(PORT),
+      ...(PREVIEW ? { OFS_PREVIEW: PREVIEW, OFS_ENGINE: process.env.OFS_ENGINE || 'demo' } : {}),
       OFS_SERVER_TOKEN: SERVER_TOKEN,
       OFS_CREDENTIAL_IPC: '1',
     },
