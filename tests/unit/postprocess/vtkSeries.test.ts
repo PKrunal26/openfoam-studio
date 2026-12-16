@@ -40,6 +40,13 @@ describe('classifyVtkFile — XML layout (ESI / newer exporters)', () => {
   })
 })
 
+describe('classifyVtkFile — ESI legacy layout (foamToVTK -legacy)', () => {
+  it('reads <case>_<time>/boundary/<patch>.vtk as a patch at that time', () => {
+    expect(classifyVtkFile('case_0.5/boundary/movingWall.vtk')).toEqual({ kind: 'patch', time: 0.5, patchName: 'movingWall' })
+    expect(classifyVtkFile('case_0.5.vtk')).toMatchObject({ kind: 'internalMesh', time: 0.5 })
+  })
+})
+
 describe('buildVtkSeries', () => {
   it('groups files into time steps sorted ascending', () => {
     const series = buildVtkSeries([

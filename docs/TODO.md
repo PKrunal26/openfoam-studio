@@ -22,7 +22,8 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `done` · P1 Shape builder: three.js editor, box/cylinder/sphere, move/turn/size gizmo, holes, auto-sized wind tunnel, saved to project.json
 - `in-progress` · P1 DMG
 - `pending` · Manifold CSG (holes actually cut, STL export) — moved to P3 with the mesher
-- `pending` · P2 native ESI engine on Mac via the openfoam-app bundle
+- `done` · P2 native ESI engine wired: `OFS_ENGINE=native|auto` runs allowlisted commands through `OpenFOAM-vNNNN.app/Contents/Resources/etc/openfoam`; ESI icoFoam cavity starter; preview builds use `auto`
+- `pending` · P2 real solve check: needs OpenFOAM.app (gerlero/openfoam-app v2.3.0, OpenFOAM v2606) installed on this Mac; verify ESI foamToVTK `-legacy` layout against the Results parser
 - `pending` · P3 case compiler + snappyHexMesh + simpleFoam on the user's shape
 - `pending` · P4 Windows; P5 heat/mixing, parts, STEP, AI on the Case Model; P6 more solvers
 

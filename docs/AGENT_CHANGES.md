@@ -960,3 +960,37 @@ Use one entry per work session.
   in the top bar brings the column back; ⌘\ / Ctrl+\ and the header button still work.
 - Files: `renderer/components/workbench/{Frame,TopBar}.tsx`, `docs/UI_SPEC.md`, `docs/AGENT_CHANGES.md`
 - Verification: renderer tests 96/96, typecheck clean, toggled in the browser on a run's Fields view.
+
+## 2026-12-16 — Native ESI P2: engine wiring
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: Added the native ESI engine.
+  - `core/engine/nativeEsi.ts`:
+    - `findOpenFoamApp` finds the newest `OpenFOAM-vNNNN.app` (gerlero/openfoam-app) in
+      /Applications or ~/Applications, or uses `OFS_OPENFOAM_APP`.
+    - `esiCommandFor` translates pipeline commands. It checks its own allowlist. `foamRun`
+      becomes the controlDict application (icoFoam/simpleFoam/pimpleFoam/pisoFoam/interFoam),
+      `-case` points at the real folder, and foamToVTK gets `-legacy`.
+    - `createNativeEsiExecutor` spawns the app's `etc/openfoam` launcher with an argv. There
+      is no shell. Abort kills the process group.
+  - `engine.ts`:
+    - Adds the `native` kind.
+    - Adds `chooseEngine` (`OFS_ENGINE=auto` → native if the app is found, else demo).
+    - The engine label includes the version.
+  - Server:
+    - Uses the native executor and the new ESI starter `demo/starters/esi-cavity` (icoFoam +
+      transportProperties + PISO).
+    - Health and run records name the app.
+  - Preview builds default to `auto`.
+  - `inspectCaseReadiness` accepts `application icoFoam`.
+  - `vtkSeries` reads the ESI legacy `<case>_<time>/boundary/<patch>.vtk` layout.
+- Files: `core/engine/{engine,nativeEsi}.ts`, `core/run/validateCase.ts`,
+  `core/postprocess/vtkSeries.ts`, `demo/server.ts`, `demo/electron-main.cjs`,
+  `demo/starters/esi-cavity/**`, `tests/unit/engine/nativeEsi.test.ts`,
+  `tests/unit/postprocess/vtkSeries.test.ts`, `CLAUDE.md`, `docs/TODO.md`
+- Verification:
+  - New tests were written first and seen failing; unit suite 445/445; typecheck clean.
+  - The server was booted with `OFS_ENGINE=auto` against a stand-in app: it reported
+    "ESI OpenFOAM v2606", created the project from the ESI starter, and routed blockMesh
+    and checkMesh through the launcher with the real case path.
+  - Not yet run against real OpenFOAM: OpenFOAM.app is not installed on this Mac.

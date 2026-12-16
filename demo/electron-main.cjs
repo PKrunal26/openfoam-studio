@@ -181,7 +181,7 @@ function startServer() {
       ELECTRON_RUN_AS_NODE: '1',
       OFS_CONFIG_DIR: app.getPath('userData'),
       OFS_PORT: String(PORT),
-      ...(PREVIEW ? { OFS_PREVIEW: PREVIEW, OFS_ENGINE: process.env.OFS_ENGINE || 'demo' } : {}),
+      ...(PREVIEW ? { OFS_PREVIEW: PREVIEW, OFS_ENGINE: process.env.OFS_ENGINE || 'auto' } : {}),
       OFS_SERVER_TOKEN: SERVER_TOKEN,
       OFS_CREDENTIAL_IPC: '1',
     },

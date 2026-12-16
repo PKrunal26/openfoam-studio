@@ -18,7 +18,8 @@ import { runCodexAgent } from '../core/agent/CodexAgentRunner.js'
 import { repairHealthChecks, runHealthChecks } from '../core/health.js'
 import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMAGE } from '../core/docker/CommandRunner.js'
 import { classifyVtkFile, buildVtkSeries } from '../core/postprocess/vtkSeries.js'
-import { resolveEngineKind, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
+import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
+import { createNativeEsiExecutor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
@@ -56,7 +57,9 @@ const PROJECT_ROOT = path.join(__dirname, '..')
 const PROJECTS_DIR = process.env['OFS_CONFIG_DIR']
   ? path.join(process.env['OFS_CONFIG_DIR'], 'projects')
   : path.join(__dirname, 'projects')
-const FIXTURE_DIR = path.join(PROJECT_ROOT, 'demo', 'starters', 'cavity')
+// ESI and Foundation dictionaries differ (icoFoam + transportProperties vs foamRun +
+// physicalProperties), so the native engine starts from its own cavity.
+const FIXTURE_DIR = path.join(PROJECT_ROOT, 'demo', 'starters', process.env['OFS_ENGINE']?.trim() === 'native' || (process.env['OFS_ENGINE']?.trim() === 'auto' && findOpenFoamApp()) ? 'esi-cavity' : 'cavity')
 const RENDERER_DIST = path.join(PROJECT_ROOT, 'renderer', 'dist')
 const VITE_DEV_URL = process.env['OFS_VITE_URL'] ?? 'http://localhost:5173'
 const USE_VITE_DEV = process.env['OFS_DEV'] === '1'
@@ -150,14 +153,18 @@ const docker = new Docker(
   process.platform === 'win32' ? { socketPath: '//./pipe/docker_engine' } : {}
 )
 
-// Which engine executes OpenFOAM commands (OFS_ENGINE=demo|docker; demo by default
-// on the native/esi preview line). Every run and export goes through `execute`.
-const ENGINE = resolveEngineKind(process.env)
+// Which engine executes OpenFOAM commands (OFS_ENGINE=demo|docker|native|auto; demo by
+// default on the native/esi preview line, auto in preview builds: native when an
+// OpenFOAM.app is installed). Every run and export goes through `execute`.
+const NATIVE_APP = findOpenFoamApp()
+const ENGINE = chooseEngine(process.env, () => NATIVE_APP !== null)
+if (ENGINE === 'native' && !NATIVE_APP) throw new Error('OFS_ENGINE=native but no OpenFOAM-vNNNN.app was found in /Applications or ~/Applications (set OFS_OPENFOAM_APP)')
 const demoExecutor = createDemoExecutor({ referenceDir: path.join(PROJECT_ROOT, 'demo', 'starters', 'solved-cavity') })
-const execute: CommandExecutor = ENGINE === 'demo'
-  ? demoExecutor
+const execute: CommandExecutor = ENGINE === 'demo' ? demoExecutor
+  : ENGINE === 'native' ? createNativeEsiExecutor({ launcher: NATIVE_APP!.launcher })
   : (options) => runDockerCommand(docker, options)
-console.log(`[server] Engine: ${engineInfo(ENGINE).label}`)
+const ENGINE_INFO = engineInfo(ENGINE, NATIVE_APP?.version)
+console.log(`[server] Engine: ${ENGINE_INFO.label}`)
 
 // Load persisted ANTHROPIC_API_KEY (from user-facing settings) into process.env
 // so selected provider invocations can authenticate.
@@ -482,7 +489,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     ...(meshOnly ? { kind: 'mesh' as const } : {}),
     exits: [],
     inputRevision,
-    image: ENGINE === 'demo' ? 'demo-engine' : OPENFOAM_IMAGE,
+    image: ENGINE === 'demo' ? 'demo-engine' : ENGINE === 'native' ? `openfoam-app ${NATIVE_APP?.version ?? ''}`.trim() : OPENFOAM_IMAGE,
     provider: getActiveProvider(),
     model: getActiveModel(),
   }
@@ -1021,11 +1028,12 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (req.method === 'GET' && url.pathname === '/health') {
     // The demo engine needs neither Docker nor an AI provider: the AI is optional.
     if (ENGINE === 'demo') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: 'Demo engine (preview build, no Docker needed)', pass: true, fix: '', canAutoFix: false }] })
+    else if (ENGINE === 'native') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: `${ENGINE_INFO.label} (${NATIVE_APP!.appPath})`, pass: true, fix: '', canAutoFix: false }] })
     else respondJSON(res, 200, await runHealthChecks(docker))
     return
   }
   if (req.method === 'GET' && url.pathname === '/api/engine') {
-    respondJSON(res, 200, { ...engineInfo(ENGINE), preview: process.env['OFS_PREVIEW'] ?? 'P0' })
+    respondJSON(res, 200, { ...ENGINE_INFO, preview: process.env['OFS_PREVIEW'] ?? 'P0' })
     return
   }
 

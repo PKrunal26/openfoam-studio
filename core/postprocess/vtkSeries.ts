@@ -4,6 +4,7 @@
  * Layouts handled (relPath is always relative to <case>/VTK, '/'-separated):
  *   OF Foundation 13 (legacy):  <patch>/<patch>_<time>.vtk   (POLYDATA)
  *                               <case>_<time>.vtk            (UNSTRUCTURED_GRID)
+ *   ESI legacy (-legacy):       <case>_<time>/boundary/<patch>.vtk
  *   Newer XML output:           <case>_<time>.vtm            (multiblock index)
  *                               <case>_<time>/internal.vtu   (cells)
  *                               <case>_<time>/boundary/<patch>.vtp
@@ -80,6 +81,10 @@ export function classifyVtkFile(relPath: string): VtkFileInfo {
   }
 
   if (ext === '.vtk') {
+    if (segments.length > 2 && segments[segments.length - 2] === 'boundary') {
+      // ESI legacy: <case>_<time>/boundary/<patch>.vtk
+      return { kind: 'patch', time: timeSuffix(segments[segments.length - 3]!), patchName: base }
+    }
     if (segments.length > 1) {
       // <patch>/<patch>_<time>.vtk
       return { kind: 'patch', time: timeSuffix(base), patchName: segments[segments.length - 2]! }

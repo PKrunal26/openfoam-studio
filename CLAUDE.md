@@ -22,7 +22,7 @@ Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitiv
 Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view, three.js for the Shape builder
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
-OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker. Branch native/esi moves to native ESI OpenFOAM; plan docs/plans/2026-12-16-native-esi.md
+OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker | native (ESI via installed OpenFOAM-vNNNN.app, core/engine/nativeEsi.ts; starter demo/starters/esi-cavity) | auto (native if app found, else demo; preview builds). Plan docs/plans/2026-12-16-native-esi.md
 dockerode (Docker SDK for Node)
 Results: own legacy-VTK parser + engine in renderer/lib/vtk/ (React never imports vtk.js); Setup forms derive from case dicts via renderer/lib/foam/
 

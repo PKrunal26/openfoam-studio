@@ -16,10 +16,14 @@ export function inspectCaseReadiness(caseDir: string): CaseReadiness {
     try { return fs.readFileSync(path.join(caseDir, relative), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '') } catch { return '' }
   }
   const control = read(path.join('system', 'controlDict'))
-  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? ''
+  // Foundation names the solver module (`solver incompressibleFluid`); ESI runs a
+  // standalone application (`application icoFoam`), used by the native engine.
+  const application = /(?:^|\n)\s*application\s+([\w]+)\s*;/.exec(control)?.[1] ?? ''
+  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? (application === 'icoFoam' ? application : '')
   const required = ['0/U', 'system/blockMeshDict', 'system/controlDict', 'system/fvSchemes', 'system/fvSolution']
   const errors: string[] = []
-  if (solver === 'incompressibleFluid') required.push('0/p', 'constant/physicalProperties', 'constant/momentumTransport')
+  if (solver === 'icoFoam') required.push('0/p', 'constant/transportProperties')
+  else if (solver === 'incompressibleFluid') required.push('0/p', 'constant/physicalProperties', 'constant/momentumTransport')
   else if (solver === 'incompressibleVoF') {
     required.push('0/p_rgh', 'constant/phaseProperties', 'constant/g')
     const phaseText = read(path.join('constant', 'phaseProperties'))
