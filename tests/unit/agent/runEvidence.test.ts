@@ -61,6 +61,11 @@ describe('full solver run evidence', () => {
   it('rejects a premature process completion despite an End marker', () => {
     expect(evaluateRunEvidence('Time = 0.5\nEnd\n', control)).toMatchObject({ ok: false, advanced: true, completed: false })
   })
+  it('accepts a steady SIMPLE run that stopped on its residualControl before endTime', () => {
+    const log = 'Time = 1\nTime = 233\nSIMPLE solution converged in 233 iterations\n\nEnd\n'
+    expect(evaluateRunEvidence(log, 'startTime 0; endTime 500;')).toMatchObject({ ok: true, completed: true, finalTime: 233, converged: true })
+    expect(evaluateRunEvidence('Time = 1\nTime = 233\nEnd\n', 'startTime 0; endTime 500;').ok).toBe(false)
+  })
   it('rejects an End marker with no actual time advancement', () => {
     expect(evaluateRunEvidence('Time = 0\nEnd\n', control)).toMatchObject({ ok: false, advanced: false })
   })

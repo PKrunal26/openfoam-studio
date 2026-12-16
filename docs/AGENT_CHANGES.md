@@ -1039,3 +1039,41 @@ Use one entry per work session.
   - Rebuilt the P2 DMG, installed it over the user's Preview app and reran their Lid-driven
     cavity project. All 5 steps exit 0, final time 10 = endTime, Fields at t = 10 s (101/101).
   - Pressed ⌘\ in the packaged app: it hid and then restored the side panel.
+
+## 2026-12-16 — Native ESI P3–P6 and the Windows installer
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: Speedrun of the remaining phases, one final build.
+  - P3: `core/compiler/stl.ts` turns the Shape builder parts into a multi-solid STL;
+    `core/compiler/compileCase.ts` writes a wind-tunnel or pipe case (blockMesh,
+    snappyHexMesh, simpleFoam with k-ω SST or laminar, forceCoeffs). The server compiles the
+    Case Model on save and before every run on demo/native. `foamToVTK -poly-decomp` for
+    snappy's polyhedra. The ESI `trapFpe:` banner no longer trips the fatal-error check.
+  - P5: heat and dye as a passive scalar (`scalarTransport` function object;
+    `solverFunctionObjects` added to the library allowlist), parts library, rule-based
+    Quick edit of the Case Model, five guided lessons in Learn.
+  - P6: dam-break scenario from ESI's interFoam tutorial (`demo/starters/esi-dambreak`,
+    picked by `core/caseModel/starters.ts`); HTML run report (`core/report/runReport.ts`,
+    `GET /api/projects/:id/runs/:runId/report`, Export menu). Phase fractions may now
+    undershoot by up to 1e-5 (ESI dam break leaves -1.3e-6).
+  - P4: Windows installer built with the preview flags; on Windows the engine falls back to
+    the labelled demo engine.
+  - Not done: holes cut by CSG, STEP import, AI writing the Case Model, CHT, rhoSimpleFoam,
+    native Windows engine.
+- Files: `core/compiler/*`, `core/caseModel/{caseModel,geometry,library,quickEdit,starters}.ts`,
+  `core/lessons/lessons.ts`, `core/report/runReport.ts`, `core/run/{buildRunCommands,validateCase,logSafety,casePolicy}.ts`,
+  `core/postprocess/fieldValidation.ts`, `core/engine/nativeEsi.ts`, `demo/server.ts`, `demo/starters/esi-dambreak/`,
+  `renderer/components/{home/ScenarioCards,workbench/{GeometryStudio,CaseModelView,LearnView,TopBar,Workbench}}.tsx`,
+  `renderer/lib/{api,caseModel}.ts`, tests under `tests/unit/{compiler,report}` and others, `docs/TODO.md`, `CLAUDE.md`
+- Verification:
+  - Every new behaviour had a failing test first; unit suite 485/485; typecheck clean.
+  - Real ESI v2606: car in the wind tunnel (snappy "Mesh OK", simpleFoam 200 its, Cd ≈ 0.61);
+    hot car (T 20–24 °C); dam break (interFoam to t = 1, 21 result times, alpha.water shown
+    collapsing over the obstacle).
+  - Run report fetched for the car run: setup, checks, Cd/Cl/Cs.
+  - Built `OpenFOAM-Studio-Preview-P6-arm64.dmg` and `…-P6-Setup-x64.exe`; installed the DMG
+    over the user's Preview app; engine reports native ESI v2606, preview P6.
+- Follow-up found in the user's installed P6 app: a car run stopped on simpleFoam's
+  residualControl ("SIMPLE solution converged in 233 iterations", endTime 500) and the
+  run check failed it for not reaching endTime. `evaluateRunEvidence` now accepts that line
+  as completion (`converged: true`); a run that stops early without it still fails. Test first.

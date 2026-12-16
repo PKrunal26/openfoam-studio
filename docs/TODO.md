@@ -20,15 +20,27 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `done` · Inspector column collapses (button, ⌘\ / Ctrl+\), remembered across projects
 - `pending` · IA proposal (stages in the top bar) set aside: user keeps the current sidebar
 - `done` · P1 Shape builder: three.js editor, box/cylinder/sphere, move/turn/size gizmo, holes, auto-sized wind tunnel, saved to project.json
-- `in-progress` · P1 DMG
-- `pending` · Manifold CSG (holes actually cut, STL export) — moved to P3 with the mesher
+- `done` · P1 DMG
+- `done` · STL export of the shapes (`core/compiler/stl.ts`, one solid per part)
+- `pending` · Holes actually cut (needs a CSG library such as Manifold; not installed)
 - `done` · P2 native ESI engine wired: `OFS_ENGINE=native|auto` runs allowlisted commands through `OpenFOAM-vNNNN.app/Contents/Resources/etc/openfoam`; ESI icoFoam cavity starter; preview builds use `auto`
 - `done` · P2 real solve: OpenFOAM v2606 (brew `gerlero/openfoam/openfoam`) runs the ESI cavity end to end in the app; Fields, Convergence and run checks pass
 - `done` · P2 case folders with spaces: OpenFOAM rejects them (`fileName::stripInvalid`), and the packaged app keeps projects under `~/Library/Application Support/…`; the native engine now runs through a space-free symlink alias
 - `done` · P2 ⌘\ hides and shows the side panel in the packaged app (checked by hand)
-- `pending` · Log headers still print the pipeline name (`foamRun -case /cavity`) rather than the translated ESI command (`icoFoam -case <folder>`)
-- `pending` · P3 case compiler + snappyHexMesh + simpleFoam on the user's shape
-- `pending` · P4 Windows; P5 heat/mixing, parts, STEP, AI on the Case Model; P6 more solvers
+- `done` · Log headers on native print the translated ESI command
+- `done` · P3 case compiler (`core/compiler/compileCase.ts`): wind tunnel and pipe from the Case Model → blockMesh + snappyHexMesh + simpleFoam (k-ω SST or laminar) + forceCoeffs; runs end to end on ESI v2606
+- `done` · P3 snappy polyhedra exported with `foamToVTK -poly-decomp`; ESI `trapFpe:` banner no longer read as a fatal error
+- `done` · P5 heat and dye: passive scalar via the `scalarTransport` function object (`0/T` or `0/dye`)
+- `done` · P5 parts library (car, building, cyclist, drone arm) and Quick edit (plain-English edits of the Case Model, rule-based, no AI)
+- `done` · P5 guided lessons (5) in Learn, each creating its own project
+- `pending` · P5 STEP/STL import (needs OpenCascade; not installed)
+- `pending` · P5 AI edits through the Assistant writing the Case Model (Quick edit is the stand-in)
+- `done` · P6 dam break: ESI interFoam tutorial as a scenario (setFields + interFoam), Fields show alpha.water over 21 times
+- `done` · P6 run report: GET `/api/projects/:id/runs/:runId/report` (HTML), in the Export menu
+- `pending` · P6 CHT (chtMultiRegionFoam) and compressible (rhoSimpleFoam)
+- `done` · P4 Windows installer builds (`OpenFOAM-Studio-Preview-P6-Setup-x64.exe`); engine falls back to the labelled demo engine
+- `pending` · P4 native ESI engine on Windows (unproven; needs an OpenFOAM for Windows install to test)
+- `pending` · New shape projects show cavity setup pages until the first shape is saved
 
 ## UI fixes and public-alpha distribution — 2026-12-08
 

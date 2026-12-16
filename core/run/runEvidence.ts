@@ -15,6 +15,8 @@ export interface RunEvidence {
   startTime: number | null
   endTime: number | null
   finalTime: number | null
+  /** A steady SIMPLE run stopped on its residualControl before endTime. */
+  converged: boolean
   continuity: {
     /** Actual log observations; an empty list means continuity was not measured. */
     observations: ContinuityObservation[]
@@ -80,7 +82,9 @@ export function evaluateRunEvidence(log: string, controlDict: string): RunEviden
   // Relative roundoff tolerance accommodates decimal time-step arithmetic;
   // it cannot excuse a missing step or an early successful process exit.
   const tolerance = endTime === null ? 0 : Math.max(1, Math.abs(endTime)) * 1e-9
-  const reachedEnd = finalTime !== null && endTime !== null && finalTime >= endTime - tolerance
+  // residualControl ends a steady SIMPLE run early on purpose; OpenFOAM says so in one line.
+  const converged = /^\s*SIMPLE solution converged in \d+ iterations\s*$/m.test(log)
+  const reachedEnd = finalTime !== null && endTime !== null && (finalTime >= endTime - tolerance || converged)
   if (!reachedEnd) issues.push(`Final solver time ${finalTime ?? '(missing)'} did not reach requested endTime ${endTime ?? '(unknown)'}`)
   if (hasFatalSolverLog(log)) {
     issues.push('Solver log contains a fatal error or non-finite numerical value')
@@ -93,6 +97,7 @@ export function evaluateRunEvidence(log: string, controlDict: string): RunEviden
     startTime,
     endTime,
     finalTime,
+    converged,
     continuity: {
       observations,
       maxAbsGlobal: observations.length ? observations.reduce((maximum, value) => Math.max(maximum, Math.abs(value.global)), 0) : null,
