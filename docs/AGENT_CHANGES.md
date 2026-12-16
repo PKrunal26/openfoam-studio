@@ -1105,3 +1105,22 @@ Use one entry per work session.
     deletes `credentials.enc` instead of encrypting `{}`; a load that decrypts to no keys
     deletes it too, so CLI-login users never meet the Keychain again.
   - Unit suite 490/490 (four runs; one earlier run had a single failure that did not recur).
+
+## 2026-12-16 — AI cases run on the native ESI engine
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: First end-to-end AI test in the installed app (Claude Code CLI provider, "wind over
+  a 2D sand dune"). The assistant wrote a sound Foundation OpenFOAM 13 case; the native ESI
+  engine meshed it and then refused `solver incompressibleFluid`. Post-generation validation
+  had "passed" because it always ran in the Foundation Docker image, not on the run's engine.
+  - `core/engine/foundationToEsi.ts`: translates a run's copy of an incompressibleFluid case
+    to ESI (simpleFoam when steady, else pimpleFoam; momentumTransport → turbulenceProperties
+    with `RASModel`/`LESModel`; physicalProperties → transportProperties, unit brackets
+    dropped; PIMPLE → SIMPLE when steady). Other modules fail with a plain reason. The
+    project's files stay Foundation, so the assistant, editor and repair prompts still match.
+  - `validateCaseInIsolation` takes an optional engine executor and a `prepare` hook; on
+    native the server validates on ESI after translation instead of on Docker.
+  - Hand-translated dune on ESI v2606: blockMesh exit 0, simpleFoam converged in 137 iterations.
+- Files: `core/engine/foundationToEsi.ts`, `core/run/validateCase.ts`, `demo/server.ts`,
+  `tests/unit/engine/foundationToEsi.test.ts`, `tests/unit/agent/validateCase.test.ts`
+- Verification: four new tests written first and seen failing; unit suite 494/494; typecheck clean.

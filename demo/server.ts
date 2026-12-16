@@ -23,6 +23,7 @@ import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
+import { translateFoundationCase } from '../core/engine/foundationToEsi.js'
 import { buildRunReport } from '../core/report/runReport.js'
 import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
@@ -496,6 +497,16 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   copyCase(sourceCase, caseDir, true)
   const inputRevision = caseRevision(caseDir)
   atomicWrite(path.join(PROJECTS_DIR, projectId, 'runs', runId, 'inputs.json'), JSON.stringify(Object.fromEntries(inputFiles(caseDir).map(file => [file.relPath, fs.readFileSync(file.path, 'utf8')])), null, 2))
+  // The assistant writes Foundation cases; the native engine runs ESI. Translate the run's copy only.
+  if (ENGINE === 'native') {
+    try {
+      const translation = translateFoundationCase(caseDir)
+      if (translation.translated) compileNotes.push(...translation.notes)
+    } catch (error) {
+      fs.rmSync(path.join(PROJECTS_DIR, projectId, 'runs', runId), { recursive: true, force: true })
+      throw new HttpError(422, error instanceof Error ? error.message : String(error))
+    }
+  }
   sseHeaders(res)
 
   // ── Run record + log capture ──────────────────────────────────────────────
@@ -901,6 +912,8 @@ async function validateGeneratedCase(
     const result = await validateCaseInIsolation(docker, caseDir, {
       signal,
       steps: 5,
+      // Validate on the engine that will run the case: on native, ESI after translation.
+      ...(ENGINE === 'native' ? { execute, prepare: (dir: string) => { translateFoundationCase(dir) } } : {}),
       onCommand: (command, phase, ok) => {
         const id = `validate_${command}`
         if (phase === 'start') {

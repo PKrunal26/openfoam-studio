@@ -68,6 +68,25 @@ describe('isolated validation', () => {
     })
     expect(await validateCaseInIsolation({} as Docker, root)).toMatchObject({ ok: false, failedCommand: 'foamRun' })
   })
+  it('runs on the engine it is given, after preparing the private copy, never on Docker', async () => {
+    const seen: string[] = []
+    const execute = vi.fn(async (options: { command: string; caseDir: string; onLine: (line: string) => void }) => {
+      seen.push(`${options.command}:${fs.readFileSync(path.join(options.caseDir, 'system', 'controlDict'), 'utf8').includes('application simpleFoam') ? 'esi' : 'foundation'}`)
+      if (options.command === 'checkMesh') options.onLine('Mesh OK.')
+      if (options.command === 'foamRun') {
+        fs.mkdirSync(path.join(options.caseDir, '0.1'))
+        fs.writeFileSync(path.join(options.caseDir, '0.1', 'U'), 'FoamFile { class volVectorField; format ascii; } internalField uniform (1 0 0);')
+        fs.writeFileSync(path.join(options.caseDir, '0.1', 'p'), 'FoamFile { class volScalarField; format ascii; } internalField uniform 0;')
+        options.onLine('Time = 0.1'); options.onLine('Solving for Ux')
+      }
+      return 0
+    })
+    const prepare = (dir: string) => { const file = path.join(dir, 'system', 'controlDict'); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('solver incompressibleFluid;', 'application simpleFoam;')) }
+    expect(await validateCaseInIsolation({} as Docker, root, { execute, prepare })).toMatchObject({ ok: true, meshChecked: true })
+    expect(seen).toEqual(['blockMesh:esi', 'checkMesh:esi', 'foamRun:esi'])
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(fs.readFileSync(path.join(root, 'system', 'controlDict'), 'utf8')).toBe(control)
+  })
   it('cancels before Docker is called', async () => {
     const controller = new AbortController(); controller.abort()
     await expect(validateCaseInIsolation({} as Docker, root, { signal: controller.signal })).rejects.toThrow()

@@ -1,3 +1,4 @@
+import type { CommandExecutor } from '../engine/engine.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -78,6 +79,10 @@ export interface CaseValidationResult {
 export async function validateCaseInIsolation(docker: Docker, caseDir: string, options: {
   signal?: AbortSignal; steps?: number; onLine?: (line: string) => void; timeoutMs?: number
   onCommand?: (command: string, phase: 'start' | 'end', ok?: boolean) => void
+  /** Run on this engine instead of the Foundation Docker image (the native engine passes its own). */
+  execute?: CommandExecutor
+  /** Adjust the private copy before any command runs (e.g. Foundation → ESI translation). */
+  prepare?: (isolatedCaseDir: string) => void
 } = {}): Promise<CaseValidationResult> {
   const readiness = inspectCaseReadiness(caseDir)
   if (!readiness.ok) throw new Error([...readiness.missing.map(file => `Missing ${file}`), ...readiness.errors].join('; '))
@@ -103,6 +108,7 @@ export async function validateCaseInIsolation(docker: Docker, caseDir: string, o
       control = entry.test(control) ? control.replace(entry, `${key} ${value};`) : `${control}\n${key} ${value};\n`
     }
     fs.writeFileSync(controlPath, control.replace(/\r\n?/g, '\n'))
+    options.prepare?.(isolated)
     const commands = ['blockMesh', 'checkMesh', ...(fs.existsSync(path.join(isolated, 'system', 'setFieldsDict')) ? ['setFields'] : []), 'foamRun']
     let meshChecked = false
     let log = ''
@@ -110,8 +116,10 @@ export async function validateCaseInIsolation(docker: Docker, caseDir: string, o
       signal.throwIfAborted()
       options.onCommand?.(command, 'start')
       let commandLog = ''
-      const exitCode = await runDockerCommand(docker, { command, args: [], caseDir: isolated, signal,
-        onLine: line => { commandLog = (commandLog + '\n' + line).slice(-2 * 1024 * 1024); options.onLine?.(line) } })
+      const onLine = (line: string) => { commandLog = (commandLog + '\n' + line).slice(-2 * 1024 * 1024); options.onLine?.(line) }
+      const exitCode = options.execute
+        ? await options.execute({ command, args: [], caseDir: isolated, signal, onLine })
+        : await runDockerCommand(docker, { command, args: [], caseDir: isolated, signal, onLine })
       log = (log + '\n' + commandLog).slice(-4 * 1024 * 1024)
       signal.throwIfAborted()
       const advanced = [...commandLog.matchAll(/(?:^|\n)Time\s*=\s*([\d.eE+-]+)/g)].some(match => Number(match[1]) > start) && /Solving for\s+\w+/.test(commandLog)
