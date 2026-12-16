@@ -749,3 +749,28 @@ Use one entry per work session.
 - New `.github/workflows/classroom-preview.yml`: solves the reference cases in CI, exports them, builds the static web app and deploys to GitHub Pages. Runs on pushes to `main` and the classroom development branch that touch the classroom.
 - `docs/CLASSROOM.md`: "Read-only preview site" section with the Pages settings and DNS records for a custom domain.
 - Verification: export and static build run locally against a real server (all six tutorials, 46 MB); the result opened in headless Chromium with the viewer rendering and no console errors. The workflow itself and the Pages deployment have not run successfully yet: Pages must first be enabled in the repository settings and DNS set at the registrar, which the agent cannot do.
+
+## 2026-12-16: Demo classroom on AWS spot, with a night page
+
+- Context: `openfoamstudio.online` was down for four days (Cloudflare error 1033) because the Mac rebooted on 2026-12-12 and nothing restarted `host-mac.sh` or Docker. Restarted on the Mac the same day; this adds an always-available demo host. Teaching itself moves to a college server.
+- New `classroom/deploy/aws-demo/`:
+  - `template.yaml`: CloudFormation auto-scaling group of one spot server (six 2-vCPU x86 types, price-capacity-optimized, capacity rebalance), on 07:30-23:00 IST via scheduled actions, no inbound ports (Session Manager for shell). Inline boot script: swap, Docker, cloudflared, secrets from SSM SecureString (tracing off), builds the classroom image from `RepoBranch`, runs it on localhost:8080, connects the existing `ofs-classroom` tunnel once `/healthz` answers.
+  - `deploy.sh`: writes tunnel token, class code and instructor code to SSM via temp files (never on the command line), finds the default VPC, deploys the stack.
+  - `worker/`: Cloudflare Worker on `openfoamstudio.online/*`; passes everything through, but when the tunnel is down (530/502 or network error) shows "asleep" at night or "starting up" by day, JSON for `/api/*`.
+- New `tests/unit/classroom/demoWorker.test.ts` (7 tests, written first).
+- Verification: unit suite 392/392; `aws cloudformation validate-template` OK; all six instance types confirmed offered in ap-south-1 (c7a.large was not, replaced by c7i.large); boot script and `deploy.sh` pass `bash -n`; `wrangler deploy --dry-run` builds the Worker. Nothing deployed: stack, SSM parameters and Worker not created yet, boot script not run on a real instance.
+
+## 2026-12-16: Security pass on the AWS demo setup
+
+- `template.yaml`: the server image is now resolved at each launch (`resolve:ssm:` Amazon Linux 2023 parameter) instead of once at deploy, and the boot runs `dnf upgrade -y --security`; IMDSv2 hop limit set to 1 so containers cannot reach instance credentials. Already in place: no inbound ports, app bound to 127.0.0.1, encrypted gp3 root volume (swap included), secrets in SSM SecureString, least-privilege instance role (read `/ofs-demo/*` only, plus Session Manager), group capped at one server.
+- `deploy.sh`: temporary secret files are deleted even when `put-parameter` fails.
+- Found, not changed: the app takes the first `X-Forwarded-For` entry when `OFS_TRUST_PROXY=1`, which a client can set, so the sign-in rate limits can be bypassed (prefer `CF-Connecting-IP`); the classroom container holds the Docker socket, so an app compromise is host root (blast radius: the demo server and its read-only access to the three demo secrets). Account-level: EBS encryption-by-default off and S3 account Block Public Access not set.
+- Verification: `validate-template` OK, AMI parameter resolves in ap-south-1, boot script and `deploy.sh` pass `bash -n`.
+
+## 2026-12-16: Security fixes (classroom IP, demo pinning, AWS account baseline)
+
+- `classroom/server/auth.ts`: new `clientAddressFrom()`; with `OFS_TRUST_PROXY=1` it now uses the rightmost `X-Forwarded-For` entry (the one Cloudflare or Caddy added) instead of the leftmost, which the client controls. Before, a forged header bypassed the student PIN and instructor-code rate limits. `server.ts` `clientAddress()` delegates to it. New `tests/unit/classroom/clientAddress.test.ts` (5 tests, written first, failed before the change).
+- AWS demo: `template.yaml` gains `RepoRef`; `deploy.sh` pins the branch head commit (via `git ls-remote`) so pushes reach the demo server only on redeploy. README gains deploy step 5 (`wrangler logout`) and a Security section.
+- AWS account changes (user-approved), all read back after setting: S3 account-wide Block Public Access (all four on); in ap-south-1: EBS encryption by default on, snapshot block public access `block-all-sharing`, IMDSv2 required by default (AMI sharing was already `block-new-sharing`). The account had no S3 buckets, snapshots or AMIs, so nothing could break.
+- Not changed: the Docker-socket design (no cheap fix; contained on the throwaway demo server).
+- Verification: unit suite 397/397; `tsc -p tsconfig.classroom.json` clean; `validate-template` OK; boot script and `deploy.sh` pass `bash -n`. The running Mac server still uses the old build until `host-mac.sh` is restarted.

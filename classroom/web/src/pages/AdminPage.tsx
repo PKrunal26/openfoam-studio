@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, KeyRound, RefreshCw, Trash2 } from 'lucide-react'
 import { api, type AdminOverview } from '@c/api'
-import { navigate } from '@c/router'
+import { navigate, HOME } from '@c/router'
 import { useSession, useToasts } from '@c/store'
 import { Button, Notice, Spinner, Tag, Wordmark, formatDuration, timeAgo } from '@c/ui/primitives'
 
@@ -26,7 +26,7 @@ function Login({ onDone }: { onDone: () => void }) {
         </label>
         {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
         <Button type="submit" variant="primary" size="lg" className="mt-6 w-full" disabled={busy}>{busy && <Spinner />} Sign in</Button>
-        <button type="button" className="mt-5 text-[13px] text-ink-3 underline-offset-4 hover:text-ink hover:underline" onClick={() => navigate('/')}>Back to the classroom</button>
+        <button type="button" className="mt-5 text-[13px] text-ink-3 underline-offset-4 hover:text-ink hover:underline" onClick={() => navigate(HOME)}>Back to the classroom</button>
       </form>
     </div>
   )
@@ -62,7 +62,7 @@ export function AdminPage() {
   }, [info.instructor, load])
 
   if (!info.instructorEnabled) {
-    return <div className="flex h-full flex-col items-center justify-center gap-3"><p className="t-title text-[20px]">Instructor access is not enabled on this server</p><p className="text-ink-3">Set OFS_INSTRUCTOR_CODE and restart the server.</p><Button onClick={() => navigate('/')}>Back</Button></div>
+    return <div className="flex h-full flex-col items-center justify-center gap-3"><p className="t-title text-[20px]">Instructor access is not enabled on this server</p><p className="text-ink-3">Set OFS_INSTRUCTOR_CODE and restart the server.</p><Button onClick={() => navigate(HOME)}>Back</Button></div>
   }
   if (!info.instructor) return <Login onDone={() => void refreshSession()} />
 
@@ -76,7 +76,7 @@ export function AdminPage() {
         <Wordmark />
         <Tag tone="ink">Instructor</Tag>
         <div className="flex-1" />
-        <Button size="sm" onClick={() => navigate('/')}><ArrowLeft size={14} /> Classroom</Button>
+        <Button size="sm" onClick={() => navigate(HOME)}><ArrowLeft size={14} /> Classroom</Button>
       </header>
       <main className="flex-1 overflow-auto">
         <div className="mx-auto max-w-[1240px] space-y-12 px-6 pb-16 pt-10 sm:px-10">

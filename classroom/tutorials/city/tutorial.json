@@ -1,0 +1,631 @@
+{
+  "id": "city",
+  "order": 7,
+  "title": "Wind around buildings",
+  "subtitle": "Air flowing through a block of a city",
+  "summary": "Wind arrives over open ground and meets a group of buildings. It speeds up between them, separates at the corners and leaves a slow wake behind each block. A fully three-dimensional steady RANS case meshed around real building geometry with snappyHexMesh.",
+  "difficulty": "Advanced",
+  "analysisType": "Incompressible",
+  "solver": "incompressibleFluid",
+  "dimension": "3D",
+  "tags": [
+    "3D",
+    "RANS",
+    "steady",
+    "external flow",
+    "snappyHexMesh"
+  ],
+  "estimatedRuntime": "about 40 s",
+  "geometry": {
+    "name": "City block",
+    "description": "A 350 m x 280 m site, 140 m tall. The buildings come from a triangulated surface; snappyHexMesh cuts them out of a background grid and refines the cells around them.",
+    "patches": [
+      {
+        "name": "inlet",
+        "label": "Wind inlet",
+        "kind": "inlet"
+      },
+      {
+        "name": "outlet",
+        "label": "Outlet",
+        "kind": "outlet"
+      },
+      {
+        "name": "buildings",
+        "label": "Buildings",
+        "kind": "wall"
+      },
+      {
+        "name": "ground",
+        "label": "Ground",
+        "kind": "wall"
+      },
+      {
+        "name": "frontAndBack",
+        "label": "Sides and top",
+        "kind": "symmetry"
+      }
+    ]
+  },
+  "params": [
+    {
+      "id": "Uwind",
+      "label": "Wind speed",
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 30,
+      "symbol": "U",
+      "unit": "m/s",
+      "help": "Uniform across the inlet. A real wind profile grows with height; this one does not, which is the main simplification of the case."
+    },
+    {
+      "id": "intensity",
+      "label": "Turbulence intensity",
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 25,
+      "symbol": "I",
+      "unit": "%",
+      "help": "Open ground in a city is usually 10 to 20 %."
+    },
+    {
+      "id": "nu",
+      "label": "Kinematic viscosity",
+      "type": "number",
+      "default": 1.5e-05,
+      "min": 1e-06,
+      "max": 0.001,
+      "symbol": "ν",
+      "unit": "m²/s",
+      "help": "Air at 20 °C."
+    },
+    {
+      "id": "model",
+      "label": "Turbulence model",
+      "type": "select",
+      "default": "kEpsilon",
+      "options": [
+        {
+          "value": "kEpsilon",
+          "label": "k-epsilon (standard)"
+        },
+        {
+          "value": "realizableKE",
+          "label": "Realizable k-epsilon"
+        },
+        {
+          "value": "kOmegaSST",
+          "label": "k-omega SST"
+        }
+      ]
+    },
+    {
+      "id": "convection",
+      "label": "Velocity convection scheme",
+      "type": "select",
+      "default": "linearUpwind limited",
+      "options": [
+        {
+          "value": "linearUpwind limited",
+          "label": "linearUpwind (2nd order)"
+        },
+        {
+          "value": "upwind",
+          "label": "upwind (1st order, diffusive)"
+        }
+      ]
+    },
+    {
+      "id": "relax",
+      "label": "Velocity relaxation",
+      "type": "number",
+      "default": 0.7,
+      "min": 0.3,
+      "max": 0.95,
+      "help": "How much of each new velocity solution is kept. Lower is slower but steadier."
+    },
+    {
+      "id": "pRelax",
+      "label": "Pressure relaxation",
+      "type": "number",
+      "default": 0.3,
+      "min": 0.1,
+      "max": 0.7
+    },
+    {
+      "id": "tolerance",
+      "label": "Residual target",
+      "type": "select",
+      "default": 0.0001,
+      "options": [
+        {
+          "value": 0.0001,
+          "label": "1e-4 (reference)"
+        },
+        {
+          "value": 1e-05,
+          "label": "1e-5 (tight)"
+        }
+      ]
+    },
+    {
+      "id": "iterations",
+      "label": "Maximum iterations",
+      "type": "number",
+      "default": 300,
+      "min": 50,
+      "max": 1000,
+      "integer": true
+    },
+    {
+      "id": "refine",
+      "label": "Mesh resolution",
+      "type": "select",
+      "default": 2,
+      "options": [
+        {
+          "value": 2,
+          "label": "Reference (36 000 cells)"
+        },
+        {
+          "value": 3,
+          "label": "Fine (126 000 cells)"
+        }
+      ],
+      "help": "Coarser meshes than this fail the mesh quality check where the cells meet a building corner."
+    }
+  ],
+  "derived": [
+    {
+      "id": "Re",
+      "label": "Reynolds number",
+      "symbol": "Re",
+      "expr": "Uwind * 30 / nu",
+      "digits": 4,
+      "help": "Re = U H / ν with H = 30 m, a typical building height. Far above any transition: the flow is fully turbulent."
+    },
+    {
+      "id": "kInlet",
+      "label": "k at the inlet",
+      "unit": "m²/s²",
+      "expr": "max(1e-6, 1.5 * (Uwind * intensity / 100)^2)",
+      "digits": 4
+    },
+    {
+      "id": "epsInlet",
+      "label": "ε at the inlet",
+      "unit": "m²/s³",
+      "expr": "0.09^0.75 * kInlet^1.5 / 10",
+      "digits": 4,
+      "help": "Cμ^0.75 k^1.5 / L with a 10 m turbulence length scale."
+    },
+    {
+      "id": "omegaInlet",
+      "label": "ω at the inlet",
+      "unit": "1/s",
+      "expr": "sqrt(kInlet) / (0.09^0.25 * 10)",
+      "digits": 4
+    },
+    {
+      "id": "nx",
+      "label": "Background cells along the wind",
+      "expr": "25"
+    },
+    {
+      "id": "ny",
+      "label": "Background cells across",
+      "expr": "20"
+    },
+    {
+      "id": "nz",
+      "label": "Background cells in height",
+      "expr": "10"
+    },
+    {
+      "id": "surfaceLevel",
+      "label": "Refinement level at the buildings",
+      "expr": "refine"
+    },
+    {
+      "id": "boxLevel",
+      "label": "Refinement level over the site",
+      "expr": "1"
+    },
+    {
+      "id": "cellEstimate",
+      "label": "Cells, about",
+      "expr": "36000 * (refine - 1)^2",
+      "digits": 6,
+      "help": "snappyHexMesh decides the real count; the run reports it."
+    }
+  ],
+  "constraints": [
+    {
+      "expr": "cellEstimate * iterations <= 60000000",
+      "message": "This mesh and iteration count is too expensive for the classroom server. Lower the maximum iterations or coarsen the mesh."
+    }
+  ],
+  "sections": [
+    {
+      "node": "model",
+      "items": [
+        {
+          "id": "turbulence",
+          "label": "Turbulence",
+          "icon": "model",
+          "description": "Steady RANS with wall functions on the ground and the buildings.",
+          "files": [
+            "constant/momentumTransport"
+          ],
+          "rows": [
+            {
+              "label": "Simulation type",
+              "value": "RAS (steady RANS)"
+            }
+          ],
+          "params": [
+            "model"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "materials",
+      "items": [
+        {
+          "id": "fluid",
+          "label": "Air",
+          "icon": "fluid",
+          "description": "Newtonian fluid with constant kinematic viscosity.",
+          "files": [
+            "constant/physicalProperties"
+          ],
+          "rows": [
+            {
+              "label": "Viscosity model",
+              "value": "Newtonian (constant)"
+            }
+          ],
+          "params": [
+            "nu"
+          ],
+          "derived": [
+            "Re"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "initialConditions",
+      "items": [
+        {
+          "id": "initial",
+          "label": "Initial conditions",
+          "icon": "initial",
+          "description": "Still air, which the wind then fills the site from.",
+          "files": [
+            "0/U",
+            "0/p",
+            "0/k",
+            "0/epsilon"
+          ],
+          "rows": [
+            {
+              "label": "(U) Velocity",
+              "value": "(0 0 0) m/s"
+            },
+            {
+              "label": "(p) Kinematic pressure",
+              "value": "0 m²/s²"
+            },
+            {
+              "label": "(k, ε, ω)",
+              "value": "inlet values"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "node": "boundaryConditions",
+      "items": [
+        {
+          "id": "bcInlet",
+          "label": "Wind inlet",
+          "icon": "inlet",
+          "patches": [
+            "inlet"
+          ],
+          "description": "Uniform wind into the site (+x).",
+          "files": [
+            "0/U",
+            "0/k",
+            "0/epsilon",
+            "0/omega"
+          ],
+          "rows": [
+            {
+              "label": "Velocity type",
+              "value": "fixedValue"
+            },
+            {
+              "label": "Pressure type",
+              "value": "zeroGradient"
+            }
+          ],
+          "params": [
+            "Uwind",
+            "intensity"
+          ],
+          "derived": [
+            "kInlet",
+            "epsInlet"
+          ]
+        },
+        {
+          "id": "bcOutlet",
+          "label": "Outlet",
+          "icon": "outlet",
+          "patches": [
+            "outlet"
+          ],
+          "description": "Fixed pressure, with air allowed back in if the wake needs it.",
+          "files": [
+            "0/U",
+            "0/p"
+          ],
+          "rows": [
+            {
+              "label": "Pressure type",
+              "value": "fixedValue 0"
+            },
+            {
+              "label": "Velocity type",
+              "value": "pressureInletOutletVelocity"
+            }
+          ]
+        },
+        {
+          "id": "bcBuildings",
+          "label": "Buildings",
+          "icon": "wall",
+          "patches": [
+            "buildings"
+          ],
+          "description": "The meshed building surfaces: no-slip with wall functions.",
+          "files": [
+            "0/U",
+            "0/k",
+            "0/epsilon",
+            "0/nut"
+          ],
+          "rows": [
+            {
+              "label": "Velocity type",
+              "value": "noSlip"
+            },
+            {
+              "label": "Turbulence",
+              "value": "wall functions"
+            }
+          ]
+        },
+        {
+          "id": "bcGround",
+          "label": "Ground",
+          "icon": "wall",
+          "patches": [
+            "ground"
+          ],
+          "description": "The street surface, treated as a smooth wall.",
+          "files": [
+            "0/U",
+            "0/nut"
+          ],
+          "rows": [
+            {
+              "label": "Velocity type",
+              "value": "noSlip"
+            }
+          ]
+        },
+        {
+          "id": "bcSides",
+          "label": "Sides and top",
+          "icon": "wall",
+          "patches": [
+            "frontAndBack"
+          ],
+          "description": "Symmetry planes: the flow slides along them, so the site behaves as part of a wider field.",
+          "files": [
+            "0/U"
+          ],
+          "rows": [
+            {
+              "label": "Type",
+              "value": "symmetry"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "node": "numerics",
+      "items": [
+        {
+          "id": "numerics",
+          "label": "Numerics",
+          "icon": "numerics",
+          "description": "Steady SIMPLE pressure-velocity coupling with under-relaxation.",
+          "files": [
+            "system/fvSchemes",
+            "system/fvSolution"
+          ],
+          "rows": [
+            {
+              "label": "Time scheme",
+              "value": "steadyState"
+            },
+            {
+              "label": "Algorithm",
+              "value": "SIMPLE"
+            }
+          ],
+          "params": [
+            "convection",
+            "relax",
+            "pRelax",
+            "tolerance"
+          ]
+        }
+      ]
+    },
+    {
+      "node": "simulationControl",
+      "items": [
+        {
+          "id": "control",
+          "label": "Simulation control",
+          "icon": "control",
+          "description": "In a steady case, each \"time step\" is one SIMPLE iteration.",
+          "files": [
+            "system/controlDict"
+          ],
+          "params": [
+            "iterations"
+          ],
+          "rows": [
+            {
+              "label": "Monitors",
+              "value": "building and inlet pressure, every iteration"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "node": "mesh",
+      "items": [
+        {
+          "id": "mesh",
+          "label": "Mesh",
+          "icon": "mesh",
+          "description": "A plain box grid from blockMesh, then snappyHexMesh cuts the buildings out of it, refines the cells nearby and snaps them onto the surface.",
+          "files": [
+            "system/blockMeshDict",
+            "system/snappyHexMeshDict",
+            "system/surfaceFeaturesDict"
+          ],
+          "rows": [
+            {
+              "label": "Mesher",
+              "value": "blockMesh + snappyHexMesh"
+            },
+            {
+              "label": "Geometry",
+              "value": "buildings.obj (triangulated surface)"
+            }
+          ],
+          "params": [
+            "refine"
+          ],
+          "derived": [
+            "surfaceLevel",
+            "boxLevel",
+            "cellEstimate"
+          ]
+        }
+      ]
+    }
+  ],
+  "run": {
+    "maxWallSeconds": 900,
+    "fields": [
+      "U",
+      "p",
+      "k",
+      "nut"
+    ],
+    "steady": true,
+    "endTime": "iterations"
+  },
+  "results": {
+    "defaultField": "U",
+    "fields": {
+      "U": {
+        "label": "Velocity",
+        "unit": "m/s"
+      },
+      "p": {
+        "label": "Kinematic pressure",
+        "unit": "m²/s²"
+      },
+      "k": {
+        "label": "Turbulent kinetic energy",
+        "unit": "m²/s²"
+      },
+      "nut": {
+        "label": "Turbulent viscosity",
+        "unit": "m²/s"
+      }
+    },
+    "view": "iso",
+    "slice": {
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        125,
+        90,
+        10
+      ],
+      "position": 0.07
+    },
+    "streamlines": {
+      "from": "line",
+      "start": [
+        -15,
+        -40,
+        12
+      ],
+      "end": [
+        -15,
+        220,
+        12
+      ],
+      "nPoints": 40,
+      "direction": "forward",
+      "lifeTime": 2000,
+      "nSubCycle": 2
+    }
+  },
+  "monitors": [
+    {
+      "title": "Pressure",
+      "yLabel": "p / ρ (m²/s²)",
+      "series": [
+        {
+          "file": "buildingPressure",
+          "column": "areaAverage(p)",
+          "label": "Buildings"
+        },
+        {
+          "file": "inletPressure",
+          "column": "areaAverage(p)",
+          "label": "Inlet"
+        }
+      ]
+    }
+  ],
+  "verify": [
+    {
+      "values": {
+        "Uwind": 5
+      }
+    }
+  ]
+}

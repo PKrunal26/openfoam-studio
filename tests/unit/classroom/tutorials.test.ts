@@ -7,7 +7,7 @@ const cavity = catalog.get('cavity')!
 
 describe('classroom tutorial catalog', () => {
   it('loads every shipped tutorial in order', () => {
-    expect([...catalog.keys()]).toEqual(['cavity', 'backward-step', 'dam-break', 't-junction', 'cylinder', 'heated-cavity'])
+    expect([...catalog.keys()]).toEqual(['cavity', 'backward-step', 'dam-break', 't-junction', 'cylinder', 'heated-cavity', 'city'])
     for (const tutorial of catalog.values()) {
       expect(tutorial.guide.length).toBeGreaterThan(500)
       expect(tutorial.templates.has('system/controlDict')).toBe(true)

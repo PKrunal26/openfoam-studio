@@ -26,6 +26,8 @@ export interface ParsedVtkDataset {
   points: Float32Array
   /** POLYDATA only — vtk cell-array layout [n, id0..idn-1, n, ...] */
   polys?: Uint32Array
+  /** POLYDATA only — polylines, same cell-array layout as `polys` */
+  lines?: Uint32Array
   /** UNSTRUCTURED_GRID only */
   cells?: VtkCells
   numCells: number
@@ -159,8 +161,17 @@ export function parseLegacyVtk(text: string): ParsedVtkDataset {
         ds.numCells = n
         break
       }
+      case 'LINES': {
+        // Polylines: streamline tracks arrive this way.
+        ts.next()
+        const n = ts.nextInt()
+        const size = ts.nextInt()
+        ds.lines = new Uint32Array(size)
+        ts.readInts(size, ds.lines)
+        ds.numCells = n
+        break
+      }
       case 'VERTICES':
-      case 'LINES':
       case 'TRIANGLE_STRIPS': {
         ts.next()
         ts.nextInt() // n

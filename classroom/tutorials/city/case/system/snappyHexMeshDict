@@ -1,0 +1,133 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  13
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      snappyHexMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Cuts the building surfaces out of the background grid, refines around them
+// and snaps the cut cells onto the surface. No boundary layers are added: at
+// this resolution the wall functions carry the near-wall flow.
+
+castellatedMesh true;
+snap            true;
+addLayers       false;
+
+geometry
+{
+    buildings
+    {
+        type    triSurface;
+        file    "buildings.obj";
+    }
+
+    refinementBox
+    {
+        type    box;
+        min     (  0   0   0);
+        max     (250 180  90);
+    }
+}
+
+castellatedMeshControls
+{
+    maxLocalCells       100000;
+    maxGlobalCells      4000000;
+    minRefinementCells  10;
+    maxLoadUnbalance    0.10;
+    nCellsBetweenLevels 3;
+    resolveFeatureAngle 30;
+    allowFreeStandingZoneFaces true;
+    extendedRefinementSpan true;
+
+    features
+    (
+        {
+            file    "buildings.eMesh";
+            level   1;
+        }
+    );
+
+    refinementSurfaces
+    {
+        buildings
+        {
+            level       ({{surfaceLevel}} {{surfaceLevel}});
+            patchInfo   { type wall; }
+        }
+    }
+
+    refinementRegions
+    {
+        refinementBox
+        {
+            mode    inside;
+            level   {{boxLevel}};
+        }
+    }
+
+    insidePoint (1 1 1);
+}
+
+snapControls
+{
+    nSmoothPatch        3;
+    tolerance           2.0;
+    nSolveIter          100;
+    nRelaxIter          5;
+    nFeatureSnapIter    10;
+
+    explicitFeatureSnap    true;
+    multiRegionFeatureSnap false;
+    implicitFeatureSnap    false;
+}
+
+addLayersControls
+{
+    relativeSizes       true;
+    expansionRatio      1.2;
+    finalLayerThickness 0.5;
+    minThickness        1e-3;
+
+    layers {}
+}
+
+meshQualityControls
+{
+    maxNonOrtho         65;
+    maxBoundarySkewness 20;
+    maxInternalSkewness 4;
+    maxConcave          80;
+    minVol              -1e30;
+    minTetQuality       -1e30;
+    minTwist            0.02;
+    minDeterminant      0.001;
+    minFaceWeight       0.05;
+    minVolRatio         0.01;
+    nSmoothScale        4;
+    errorReduction      0.75;
+
+    relaxed
+    {
+        maxNonOrtho     75;
+    }
+}
+
+writeFlags
+(
+);
+
+debug           0;
+
+mergeTolerance  1e-6;
+
+// ************************************************************************* //

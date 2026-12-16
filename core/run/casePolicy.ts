@@ -55,6 +55,13 @@ export function assertSafeDictionary(content: string, file = 'dictionary', maxBy
   }
 }
 
+/**
+ * Surface geometry and the feature edges derived from it, by directory and
+ * extension: the files snappyHexMesh meshes around.
+ */
+export const GEOMETRY_ASSET =
+  /^constant\/(?:geometry|triSurface|extendedFeatureEdgeMesh)\/[\w.-]+\.(?:obj|stl|nas|eMesh|extendedFeatureEdgeMesh)(?:\.gz)?$/
+
 export function assertCaseExecutionPolicy(caseDir: string): void {
   if (!fs.statSync(caseDir).isDirectory() || fs.lstatSync(caseDir).isSymbolicLink()) throw new Error('Invalid case directory')
   let count = 0
@@ -71,6 +78,14 @@ export function assertCaseExecutionPolicy(caseDir: string): void {
         // OpenFOAM and cannot become a bypass through a mesh-shaped filename.
         const generatedMesh = path.relative(path.join(caseDir, 'constant', 'polyMesh'), full)
         const inMesh = ['points', 'faces', 'owner', 'neighbour', 'boundary', 'pointZones', 'faceZones', 'cellZones'].includes(generatedMesh)
+        // Surface geometry is read by the mesher as binary data, never parsed as
+        // a dictionary, and is not editable in the workbench: scanning it for
+        // dictionary constructs would only read 4 MB of compressed triangles as
+        // text. The size cap and the plain-file check still apply.
+        if (GEOMETRY_ASSET.test(rel.split(path.sep).join('/'))) {
+          if (fs.statSync(full).size > 64 * 1024 * 1024) throw new Error('Case input exceeds the supported size limit')
+          continue
+        }
         if (fs.statSync(full).size > (inMesh ? 128 : 8) * 1024 * 1024) throw new Error('Case input exceeds the supported size limit')
         assertSafeDictionary(fs.readFileSync(full, 'utf8'), rel, (inMesh ? 128 : 8) * 1024 * 1024)
       } else throw new Error('Special files are not permitted in case inputs')

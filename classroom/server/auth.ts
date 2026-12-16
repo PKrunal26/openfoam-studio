@@ -100,3 +100,19 @@ export function codesMatch(supplied: string, expected: string): boolean {
   const b = createHmac('sha256', 'ofs-code').update(expected.trim()).digest()
   return timingSafeEqual(a, b)
 }
+
+/**
+ * The client address for rate limiting. With a trusted proxy in front
+ * (Cloudflare Tunnel or Caddy), use the rightmost X-Forwarded-For entry: the
+ * one the proxy added. Entries to its left come from the client and can be
+ * forged to dodge the sign-in limits.
+ */
+export function clientAddressFrom(forwardedFor: string | string[] | undefined, remoteAddress: string | undefined, trustProxy: boolean): string {
+  if (trustProxy && forwardedFor !== undefined) {
+    const entries = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor)
+      .split(',').map(part => part.trim()).filter(Boolean)
+    const last = entries[entries.length - 1]
+    if (last) return last
+  }
+  return remoteAddress ?? 'unknown'
+}

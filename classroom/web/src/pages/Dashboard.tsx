@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, ChevronDown, LogOut, Shield } from 'lucide-react'
 import { api, type TutorialSummary } from '@c/api'
-import { navigate } from '@c/router'
+import { navigate, HOME } from '@c/router'
 import { useSession } from '@c/store'
 import { Blocks, Spinner, Wordmark, cn, pad2 } from '@c/ui/primitives'
 
@@ -28,7 +28,7 @@ export function UserMenu() {
                 <Shield size={15} /> Instructor view
               </button>
             )}
-            <button type="button" role="menuitem" className="flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13.5px] hover:bg-wash" onClick={() => { void logout().then(() => navigate('/')) }}>
+            <button type="button" role="menuitem" className="flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13.5px] hover:bg-wash" onClick={() => { void logout().then(() => navigate(HOME)) }}>
               <LogOut size={15} /> Sign out
             </button>
           </div>

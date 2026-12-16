@@ -288,9 +288,44 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   )
 }
 
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
+/**
+ * A labelled range input with its current value read out beside the label.
+ *
+ * The value sits on the label row rather than next to the track: the panel is
+ * narrow, and a number that moves with the thumb makes the row jump.
+ */
+export function Slider({ label, value, min, max, step = 1, onChange, format, disabled }: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step?: number
+  onChange: (value: number) => void
+  /** How to read the value out; defaults to the number itself. */
+  format?: (value: number) => string
+  disabled?: boolean
+}) {
+  const fraction = max > min ? (value - min) / (max - min) : 0
   return (
-    <label className={cn('flex h-9 cursor-pointer items-center justify-between gap-3 text-[13.5px]', disabled && 'cursor-not-allowed opacity-45')}>
+    <div className={cn('py-1', disabled && 'pointer-events-none opacity-45')}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[13.5px] text-ink">{label}</span>
+        <span className="t-mono text-[12px] text-ink-3">{format ? format(value) : value}</span>
+      </div>
+      <input
+        type="range" min={min} max={max} step={step} value={value} aria-label={label} disabled={disabled}
+        className="cls-slider mt-1.5 w-full"
+        style={{ '--pct': `${fraction * 100}%` } as React.CSSProperties}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  )
+}
+
+export function Switch({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  return (
+    <div className={cn(disabled && 'opacity-45')}>
+    <label className={cn('flex h-9 cursor-pointer items-center justify-between gap-3 text-[13.5px]', disabled && 'cursor-not-allowed')}>
       <span>{label}</span>
       <button
         type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
@@ -299,6 +334,8 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
         <span className={cn('absolute top-[3px] h-3 w-3 bg-white transition-[left]', checked ? 'left-[17px]' : 'left-[3px]')} />
       </button>
     </label>
+    {hint && <p className="-mt-1 mb-1.5 pr-11 text-[12.5px] leading-snug text-ink-3">{hint}</p>}
+    </div>
   )
 }
 

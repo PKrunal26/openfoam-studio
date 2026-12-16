@@ -7,6 +7,7 @@
  *   convergence.json   residual / Courant history (see logParse.ts)
  *   inputs/**          the exact case files that were solved
  *   VTK/**             foamToVTK output for the Results viewer
+ *   VTK/derived/**     streamline tracks, traced once here (see derived.ts)
  *
  * Every command goes through core/docker/CommandRunner (allowlist, no network,
  * read-only rootfs, memory/CPU/pid limits). Raw OpenFOAM time directories are
@@ -20,6 +21,7 @@ import { runDockerCommand, meshCheckPassed, OPENFOAM_IMAGE } from '../../core/do
 import { hasFatalSolverLog } from '../../core/run/logSafety.js'
 import { atomicWrite } from '../../core/project/files.js'
 import { extractFatalMessage, parseCellCount, parseConvergence, parseDatTable, parseTimeLine, thinIndices, type MonitorData } from './logParse.js'
+import { streamlineSpec, tracksJson, tracksRelPath, type StreamlineSeed } from './derived.js'
 import type { RenderedCase, Tutorial } from './tutorials.js'
 
 export type StageName = 'mesh' | 'initialise' | 'solve' | 'export'
@@ -63,6 +65,10 @@ const EXPORT_WORKERS = Math.max(1, Math.min(6, Number(process.env['OFS_EXPORT_WO
 /** Below this many steps each, workers cost more in container startup than they save. */
 const MIN_STEPS_PER_EXPORT_WORKER = 8
 const MAX_LOG_BYTES = 8 * 1024 * 1024
+/** Ceiling on the stored streamline tracks, so derived geometry cannot dwarf the fields. */
+const MAX_DERIVED_BYTES = 24 * 1024 * 1024
+/** A tracks.vtk larger than this is from a run that got away; skip it rather than parse it. */
+const MAX_TRACKS_BYTES = 64 * 1024 * 1024
 
 function dirSize(dir: string): number {
   let total = 0
@@ -185,6 +191,11 @@ export async function runPipeline(options: {
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, content)
   }
+  for (const [relPath, data] of rendered.assets) {
+    const target = path.join(caseDir, ...relPath.split('/'))
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, data)
+  }
   openPermissions(caseDir)
 
   const limit = AbortSignal.timeout(tutorial.def.run.maxWallSeconds * 1000)
@@ -197,6 +208,8 @@ export async function runPipeline(options: {
 
   const logParts: string[] = []
   let logBytes = 0
+  /** relPath under VTK/ (already gzipped) → bytes, written by finish(). */
+  const derivedFiles = new Map<string, Buffer>()
   // Only the solver's own output feeds the convergence history: blockMesh and
   // foamToVTK print "Time =" lines too.
   const solverLines: string[] = []
@@ -223,6 +236,46 @@ export async function runPipeline(options: {
     if (stageOptions?.quiet) { emit(header); for (const line of own) emit(line) }
     stages.push({ name, exitCode, ms: Date.now() - t0 })
     return { exitCode, text: own.join('\n') }
+  }
+
+  /**
+   * Trace streamlines on the cells the solver used, once, here.
+   *
+   * Never fatal: a run with no tracks is still a complete result, and the
+   * viewer falls back to tracing in the browser.
+   */
+  const traceStreamlines = async (seed: StreamlineSeed, times: { name: string }[]): Promise<void> => {
+    const spec = streamlineSpec(seed)
+    const traced = await stage('Streamlines', 'postProcess', [
+      '-noFunctionObjects', '-func', spec,
+      ...(times.length ? ['-time', times.map(time => time.name).join(',')] : []),
+    ], undefined, { quiet: true })
+    if (traced.exitCode !== 0) {
+      emit('\nStreamlines were not traced for this run; the viewer will trace them in the browser instead.')
+      return
+    }
+    const root = path.join(caseDir, 'postProcessing')
+    let bytes = 0
+    let steps = 0
+    collect:
+    for (const funcDir of fs.readdirSync(root, { withFileTypes: true })) {
+      // postProcessing also holds the tutorial's monitor output; the function
+      // object names its own directory after the spec it was given.
+      if (!funcDir.isDirectory() || !/^streamlines(Line|Patch)\(/.test(funcDir.name)) continue
+      for (const timeDir of fs.readdirSync(path.join(root, funcDir.name)).sort()) {
+        const file = path.join(root, funcDir.name, timeDir, 'tracks.vtk')
+        let packed: Buffer
+        try {
+          if (fs.statSync(file).size > MAX_TRACKS_BYTES) continue
+          packed = zlib.gzipSync(Buffer.from(tracksJson(fs.readFileSync(file, 'utf8'))), { level: 6 })
+        } catch { continue }
+        if (bytes + packed.length > MAX_DERIVED_BYTES) break collect
+        bytes += packed.length
+        steps++
+        derivedFiles.set(`${tracksRelPath(timeDir)}.gz`, packed)
+      }
+    }
+    emit(`Traced streamlines for ${steps} time ${steps === 1 ? 'step' : 'steps'} (${(bytes / 1024).toFixed(0)} kB stored).`)
   }
 
   const base: Omit<RunResult, 'status'> = {
@@ -253,6 +306,11 @@ export async function runPipeline(options: {
         }
       }
       copy(vtk, path.join(resultDir, 'VTK'))
+      for (const [relPath, content] of derivedFiles) {
+        const target = path.join(resultDir, 'VTK', ...relPath.split('/'))
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.writeFileSync(target, content)
+      }
       result.vtkBytes = dirSize(path.join(resultDir, 'VTK'))
     }
     // result.json is written last: its presence marks the directory complete.
@@ -268,6 +326,22 @@ export async function runPipeline(options: {
     if (mesh.exitCode !== 0) {
       return failed('mesh', extractFatalMessage(mesh.text) ?? 'blockMesh could not build the mesh from system/blockMeshDict.')
     }
+    // A case with surface geometry meshes in three passes: a background grid
+    // from blockMesh, feature edges from the surface, then snappyHexMesh
+    // cutting the geometry into the grid and snapping to it.
+    if (rendered.files.has('system/snappyHexMeshDict')) {
+      if (rendered.files.has('system/surfaceFeaturesDict')) {
+        const features = await stage('Surface features', 'surfaceFeatures', [])
+        if (features.exitCode !== 0) {
+          return failed('mesh', extractFatalMessage(features.text) ?? 'surfaceFeatures could not read the case geometry.')
+        }
+      }
+      const snappy = await stage('Mesh refinement', 'snappyHexMesh', ['-overwrite'])
+      if (snappy.exitCode !== 0) {
+        return failed('mesh', extractFatalMessage(snappy.text) ?? 'snappyHexMesh could not fit the mesh to the geometry.')
+      }
+    }
+
     const check = await stage('Mesh check', 'checkMesh', [])
     base.cells = parseCellCount(check.text)
     if (!meshCheckPassed(check.exitCode, check.text)) {
@@ -322,6 +396,15 @@ export async function runPipeline(options: {
     }
     if (exported.exitCode !== 0 || !fs.existsSync(path.join(caseDir, 'VTK'))) {
       return failed('export', extractFatalMessage(exported.text) ?? 'foamToVTK could not export the results.')
+    }
+
+    const seed = tutorial.def.results.streamlines
+    if (seed) {
+      try { await traceStreamlines(seed, selected) }
+      catch (error) {
+        if (signal.aborted) throw error
+        emit(`\nStreamlines were not traced for this run: ${(error as Error).message}`)
+      }
     }
     return finish({ ...base, status: 'succeeded' })
   } catch (error) {

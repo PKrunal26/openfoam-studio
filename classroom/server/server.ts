@@ -14,7 +14,7 @@ import { pipeline } from 'node:stream'
 import Docker from 'dockerode'
 import { cleanupOwnedContainers, ensureOpenFoamImage, OPENFOAM_IMAGE } from '../../core/docker/CommandRunner.js'
 import { HttpError, parseObject, readRequestBody } from '../../core/http/requests.js'
-import { AttemptLimiter, codesMatch, INSTRUCTOR_COOKIE, loadSecret, readCookie, Sessions, STUDENT_COOKIE } from './auth.js'
+import { AttemptLimiter, clientAddressFrom, codesMatch, INSTRUCTOR_COOKIE, loadSecret, readCookie, Sessions, STUDENT_COOKIE } from './auth.js'
 import { loadConfig } from './config.js'
 import { parseConvergence } from './logParse.js'
 import { BAKE, RunQueue, type JobView } from './queue.js'
@@ -165,7 +165,8 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
   '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json',
-  '.txt': 'text/plain; charset=utf-8', '.vtk': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.vtk': 'text/plain; charset=utf-8', '.wasm': 'application/wasm',
+  '.mjs': 'text/javascript; charset=utf-8',
 }
 const COMPRESSIBLE = /^(?:text\/|application\/json|image\/svg)/
 
@@ -178,6 +179,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   ...(ALLOW_FRAMING ? {} : { 'X-Frame-Options': 'DENY' }),
   'Content-Security-Policy': [
     "default-src 'self'", "img-src 'self' data: blob:", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:",
+    // The visualization filters are VTK compiled to WebAssembly. Compiling a
+    // module needs 'wasm-unsafe-eval'; the Emscripten/embind glue around it
+    // builds its call wrappers with `new Function`, which needs 'unsafe-eval'
+    // as well. Without it the whole runtime fails to initialise and the viewer
+    // silently falls back to the overlays it can draw itself.
+    "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'",
     "worker-src 'self' blob:", "connect-src 'self'", ...(ALLOW_FRAMING ? [] : ["frame-ancestors 'none'"]), "base-uri 'self'", "form-action 'self'",
   ].join('; '),
 }
@@ -233,11 +240,7 @@ function sendVtk(req: http.IncomingMessage, res: http.ServerResponse, gzFile: st
 }
 
 function clientAddress(req: http.IncomingMessage): string {
-  if (TRUST_PROXY) {
-    const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim()
-    if (forwarded) return forwarded
-  }
-  return req.socket.remoteAddress ?? 'unknown'
+  return clientAddressFrom(req.headers['x-forwarded-for'], req.socket.remoteAddress, TRUST_PROXY)
 }
 
 /** Browsers send Origin on cross-site writes; refuse any that is not this site. */
@@ -658,7 +661,27 @@ function serveWeb(req: http.IncomingMessage, res: http.ServerResponse, url: URL)
   const requested = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '')
   let file = path.join(root, requested)
   if (!file.startsWith(root + path.sep) && file !== root) throw new HttpError(403, 'Forbidden')
+  // "/" is the public landing page: a static file with no JavaScript. The
+  // classroom app itself is served for every other non-API path, so it owns
+  // /classroom, /t/<tutorial> and /admin.
+  if (!requested) {
+    const landing = path.join(root, 'landing.html')
+    if (fs.existsSync(landing)) { sendFile(req, res, landing, 'no-cache'); return }
+  }
   const isAsset = requested.startsWith('assets' + path.sep)
+  // Large immutable assets are stored gzipped and served under their plain
+  // name: the VTK.wasm runtime is 85 MB, and compressing it per request would
+  // cost more than the whole class's solving does.
+  if (!fs.existsSync(file) && fs.existsSync(`${file}.gz`) && acceptsGzip(req)) {
+    const type = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+    res.writeHead(200, {
+      'Content-Type': type, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Content-Length': fs.statSync(`${file}.gz`).size,
+    })
+    pipeline(fs.createReadStream(`${file}.gz`), res, () => undefined)
+    return
+  }
   if (!requested || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     if (isAsset || path.extname(requested)) throw new HttpError(404, 'Not found')
     file = path.join(root, 'index.html') // single-page app: every other path is a client route

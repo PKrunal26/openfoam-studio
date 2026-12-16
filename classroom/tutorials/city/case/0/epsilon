@@ -1,0 +1,54 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  13
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      epsilon;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 2 -3 0 0 0 0];
+
+internalField   uniform {{epsInlet}};
+
+boundaryField
+{
+    inlet
+    {
+        type            fixedValue;
+        value           uniform {{epsInlet}};
+    }
+
+    outlet
+    {
+        type            inletOutlet;
+        inletValue      uniform {{epsInlet}};
+        value           uniform {{epsInlet}};
+    }
+
+    ground
+    {
+        type            epsilonWallFunction;
+        value           uniform {{epsInlet}};
+    }
+
+    buildings
+    {
+        type            epsilonWallFunction;
+        value           uniform {{epsInlet}};
+    }
+
+    frontAndBack
+    {
+        type            symmetry;
+    }
+}
+
+// ************************************************************************* //

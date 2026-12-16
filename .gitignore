@@ -35,3 +35,6 @@ classroom/data-dev/
 classroom/web/dist/
 classroom/dist/
 classroom/.env
+
+# Downloaded by scripts/fetch-vtk-wasm.mjs
+classroom/web/public/vtk-wasm/

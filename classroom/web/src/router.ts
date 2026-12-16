@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
-// Minimal history router: the server answers every non-API path with index.html.
+// Minimal history router: the server answers every non-API path with
+// index.html, except "/", which is the public landing page.
+// The app therefore lives under HOME rather than at the root.
+export const HOME = '/classroom'
+
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
 window.addEventListener('popstate', notify)

@@ -1,0 +1,10 @@
+# Night / starting-up page in front of the demo classroom.
+# Deploy:  npx wrangler deploy -c classroom/deploy/aws-demo/worker/wrangler.toml
+name = "ofs-demo-gate"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+routes = [
+  { pattern = "openfoamstudio.online/*", zone_name = "openfoamstudio.online" },
+]

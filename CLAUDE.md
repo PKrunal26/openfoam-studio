@@ -15,7 +15,7 @@ core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, F
 tests/                  Stage-gated, never skip stages
 wiki/                   CFD knowledge base in markdown, no vector DB — shipped inside packaged builds
 docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run scrape:docs` to populate)
-classroom/              Hosted multi-student web app (pre-solved tutorials, no LLM); see docs/CLASSROOM.md
+classroom/              Hosted multi-student web app (pre-solved tutorials, no LLM); see docs/CLASSROOM.md · deploy/aws-demo/ = spot demo + night-page Worker
 
 ## Stack
 Electron shell + Vite + React + TypeScript renderer

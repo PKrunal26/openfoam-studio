@@ -599,6 +599,14 @@
         0.1,
         0.025
       ]
+    },
+    "streamlines": {
+      "from": "patch",
+      "patch": "inletMain",
+      "nPoints": 30,
+      "direction": "forward",
+      "lifeTime": 600,
+      "nSubCycle": 2
     }
   },
   "monitors": [

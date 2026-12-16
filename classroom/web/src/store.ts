@@ -57,6 +57,9 @@ export type Selection =
   | { kind: 'files'; path?: string }
   | { kind: 'run'; runId: string; view: RunViewKind }
 
+/** What is drawn on top of the field: nothing, or one reading of the velocity. */
+export type VelocityOverlay = 'none' | 'arrows' | 'streamlines' | 'particles'
+
 export interface DisplayState {
   field: string
   /** -1 = magnitude */
@@ -68,7 +71,22 @@ export interface DisplayState {
   sliceAxis: 0 | 1 | 2
   /** 0–1 across the domain along sliceAxis */
   slicePosition: number
-  vectors: boolean
+  overlay: VelocityOverlay
+  /** Contour lines (2D) or iso-surfaces (3D) of the field being shown. */
+  contours: boolean
+  /** How many contour levels to draw between the ends of the colour range. */
+  contourCount: number
+  /** Arrow glyphs: how many, and how long, both relative to the default. */
+  arrowDensity: number
+  arrowScale: number
+  /** Streamlines: how closely spaced, and whether to draw them as 3D tubes. */
+  streamlineDensity: number
+  streamlineTubes: boolean
+  tubeWidth: number
+  /** Moving particles: how many, how long a trail, how fast they drift. */
+  particleCount: number
+  particleTrail: number
+  particleSpeed: number
   stepIndex: number
   playing: boolean
 }
@@ -117,8 +135,18 @@ function defaultDisplay(tutorial: TutorialDef | null): DisplayState {
     edges: false,
     slice: !!tutorial?.results.slice,
     sliceAxis: tutorial?.results.slice ? (tutorial.results.slice.normal.findIndex((n) => Math.abs(n) > 0.5) as 0 | 1 | 2) : 2,
-    slicePosition: 0.5,
-    vectors: false,
+    slicePosition: tutorial?.results.slice?.position ?? 0.5,
+    overlay: 'none',
+    contours: false,
+    contourCount: 8,
+    arrowDensity: 1,
+    arrowScale: 1,
+    streamlineDensity: 1,
+    streamlineTubes: false,
+    tubeWidth: 1,
+    particleCount: 450,
+    particleTrail: 16,
+    particleSpeed: 1,
     stepIndex: -1,
     playing: false,
   }

@@ -564,7 +564,23 @@
         "unit": "m²/s²"
       }
     },
-    "view": "+Z"
+    "view": "+Z",
+    "streamlines": {
+      "start": [
+        -4.8,
+        -4.8,
+        0.25
+      ],
+      "end": [
+        -4.8,
+        4.8,
+        0.25
+      ],
+      "nPoints": 20,
+      "direction": "forward",
+      "lifeTime": 500,
+      "nSubCycle": 2
+    }
   },
   "verify": [
     {

@@ -1,0 +1,229 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  OpenFOAM Studio demo classroom: one spot server that sets itself up on boot,
+  runs 07:30-23:00 IST, and reaches the internet only through the existing
+  Cloudflare Tunnel (no inbound ports). Deploy with deploy.sh.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Public subnets (default VPC); more zones = better spot availability.
+  RepoUrl:
+    Type: String
+    Default: https://github.com/PKrunal26/openfoam-studio.git
+  RepoBranch:
+    Type: String
+    Default: claude/lucid-dirac-c6a6ct
+    Description: Branch whose classroom/ the server builds on every boot.
+  RepoRef:
+    Type: String
+    Default: ''
+    Description: Commit to build (deploy.sh pins the branch head at deploy time). Empty = branch head at boot.
+  ParamPrefix:
+    Type: String
+    Default: /ofs-demo
+    Description: SSM SecureString parameters tunnel-token, class-code, instructor-code live under this path.
+  ClassName:
+    Type: String
+    Default: OpenFOAM Studio demo
+  StartCron:
+    Type: String
+    Default: '30 7 * * *'
+  StopCron:
+    Type: String
+    Default: '0 23 * * *'
+  TimeZone:
+    Type: String
+    Default: Asia/Kolkata
+
+Resources:
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Shell access through Session Manager instead of SSH.
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: read-demo-secrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParamPrefix}/*
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: OFS demo - no inbound; outbound only (tunnel, Docker Hub, GitHub)
+      VpcId: !Ref VpcId
+
+  LaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        # Resolved at every launch, so each new server starts from the
+        # current patched Amazon Linux 2023 image (not the one at deploy time).
+        ImageId: resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+        IamInstanceProfile: { Arn: !GetAtt InstanceProfile.Arn }
+        SecurityGroupIds: [!Ref SecurityGroup]
+        # IMDSv2 only, hop limit 1: containers cannot reach the instance
+        # credentials through the metadata service.
+        MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled, HttpPutResponseHopLimit: 1 }
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs: { VolumeSize: 30, VolumeType: gp3, DeleteOnTermination: true, Encrypted: true }
+        TagSpecifications:
+          - ResourceType: instance
+            Tags: [{ Key: Name, Value: ofs-demo }]
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            # Boot: build and start the classroom, then connect the tunnel.
+            # Log: /var/log/ofs-boot.log (read it through Session Manager).
+            set -euxo pipefail
+            exec > >(tee -a /var/log/ofs-boot.log) 2>&1
+
+            # 2 GB swap: the image build and a solver run share 4 GB of RAM.
+            if [ ! -f /swapfile ]; then
+              dd if=/dev/zero of=/swapfile bs=1M count=2048
+              chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+            fi
+
+            dnf upgrade -y --security
+            dnf install -y docker git
+            curl -fsSL https://pkg.cloudflare.com/cloudflared-ascii.repo -o /etc/yum.repos.d/cloudflared.repo
+            dnf install -y cloudflared
+            systemctl enable --now docker
+
+            # Secrets from SSM Parameter Store (SecureString). Tracing off so
+            # they never reach the boot log.
+            set +x
+            get() {
+              aws ssm get-parameters --region ${AWS::Region} --with-decryption \
+                --names "${ParamPrefix}/$1" --query 'Parameters[0].Value' --output text
+            }
+            install -d -m 700 /etc/ofs
+            umask 077
+            {
+              echo "OFS_CLASS_NAME=${ClassName}"
+              echo "OFS_CLASS_CODE=$(get class-code)"
+              echo "OFS_INSTRUCTOR_CODE=$(get instructor-code)"
+              echo "OFS_MAX_CONCURRENT_RUNS=1"
+              echo "OFS_MAX_RUNS_PER_DAY=40"
+              echo "OFS_CACHE_MAX_GB=10"
+              echo "OFS_SECURE_COOKIES=1"
+              echo "OFS_TRUST_PROXY=1"
+              echo "OFS_CLASSROOM_DATA=/srv/ofs-classroom"
+            } > /etc/ofs/classroom.env
+            echo "TUNNEL_TOKEN=$(get tunnel-token)" > /etc/ofs/tunnel.env
+            umask 022
+            set -x
+
+            # Build the classroom image from the branch.
+            rm -rf /opt/ofs && git clone --depth 1 --branch "${RepoBranch}" "${RepoUrl}" /opt/ofs
+            # Pinned commit: later pushes only go live on the next deploy.
+            if [ -n "${RepoRef}" ]; then
+              git -C /opt/ofs fetch --depth 1 origin "${RepoRef}"
+              git -C /opt/ofs checkout --detach FETCH_HEAD
+            fi
+            docker build -f /opt/ofs/classroom/Dockerfile -t ofs-classroom /opt/ofs
+
+            # Data path must be identical inside and outside (solver containers
+            # are started on the host daemon). Port 8080 on localhost only.
+            mkdir -p /srv/ofs-classroom
+            docker rm -f ofs-classroom 2>/dev/null || true
+            docker run -d --name ofs-classroom --restart unless-stopped \
+              --env-file /etc/ofs/classroom.env \
+              -p 127.0.0.1:8080:8080 \
+              -v /srv/ofs-classroom:/srv/ofs-classroom \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              ofs-classroom
+
+            # Connect the tunnel only once the app answers, so visitors never
+            # reach a half-started server (the Worker covers the gap).
+            for i in $(seq 1 120); do
+              curl -fsS http://127.0.0.1:8080/healthz && break
+              sleep 5
+            done
+
+            cat > /etc/systemd/system/ofs-tunnel.service <<'UNIT'
+            [Unit]
+            Description=Cloudflare Tunnel for the OFS demo
+            After=network-online.target docker.service
+            Wants=network-online.target
+            [Service]
+            EnvironmentFile=/etc/ofs/tunnel.env
+            ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --url http://localhost:8080
+            Restart=always
+            RestartSec=5
+            [Install]
+            WantedBy=multi-user.target
+            UNIT
+            systemctl daemon-reload
+            systemctl enable --now ofs-tunnel
+            echo "ofs-demo boot complete"
+
+  Group:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      MinSize: '0'
+      MaxSize: '1'
+      DesiredCapacity: '1'
+      VPCZoneIdentifier: !Ref SubnetIds
+      CapacityRebalance: true
+      HealthCheckType: EC2
+      MixedInstancesPolicy:
+        InstancesDistribution:
+          OnDemandBaseCapacity: 0
+          OnDemandPercentageAboveBaseCapacity: 0
+          SpotAllocationStrategy: price-capacity-optimized
+        LaunchTemplate:
+          LaunchTemplateSpecification:
+            LaunchTemplateId: !Ref LaunchTemplate
+            Version: !GetAtt LaunchTemplate.LatestVersionNumber
+          # All x86-64, 2 vCPU, 4-8 GB; no burstable (t3) types: a solver run
+          # would drain their CPU credits.
+          Overrides:
+            - InstanceType: c6a.large
+            - InstanceType: c5a.large
+            - InstanceType: c7i.large
+            - InstanceType: c6i.large
+            - InstanceType: m6a.large
+            - InstanceType: m5a.large
+      Tags:
+        - { Key: Name, Value: ofs-demo, PropagateAtLaunch: false }
+
+  WakeUp:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties:
+      AutoScalingGroupName: !Ref Group
+      Recurrence: !Ref StartCron
+      TimeZone: !Ref TimeZone
+      DesiredCapacity: 1
+
+  Sleep:
+    Type: AWS::AutoScaling::ScheduledAction
+    Properties:
+      AutoScalingGroupName: !Ref Group
+      Recurrence: !Ref StopCron
+      TimeZone: !Ref TimeZone
+      DesiredCapacity: 0
+
+Outputs:
+  GroupName:
+    Value: !Ref Group
+    Description: aws autoscaling set-desired-capacity --auto-scaling-group-name <this> --desired-capacity 1|0

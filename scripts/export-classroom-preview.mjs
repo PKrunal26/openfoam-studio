@@ -71,11 +71,20 @@ for (const { id } of catalog.tutorials) {
   // Keep the last time steps only, and patch surfaces for the first kept step.
   const manifest = await get(`${t}/runs/reference/vtk/manifest`)
   const steps = manifest.series.steps.slice(-MAX_STEPS)
+  const tracks = new Map(
+    manifest.files
+      .map((file) => [/^derived\/streamlines_(.+)\.json$/.exec(file.relPath), file.relPath])
+      .filter(([match]) => match)
+      .map(([match, relPath]) => [Number(match[1]), relPath]),
+  )
   const keep = []
   steps.forEach((step, index) => {
     if (index > 0) step.patches = {}
     if (step.internal) keep.push(step.internal)
     keep.push(...Object.values(step.patches))
+    // The streamlines the server traced, so the preview shows the same picture.
+    const track = tracks.get(step.time)
+    if (track) keep.push(track)
   })
   manifest.series = { times: steps.map((step) => step.time), steps }
   manifest.files = manifest.files.filter((file) => keep.includes(file.relPath))

@@ -560,7 +560,23 @@
         "unit": "m²/s"
       }
     },
-    "view": "+Z"
+    "view": "+Z",
+    "streamlines": {
+      "start": [
+        -0.098,
+        0.0255,
+        0.0025
+      ],
+      "end": [
+        -0.098,
+        0.0495,
+        0.0025
+      ],
+      "nPoints": 11,
+      "direction": "forward",
+      "lifeTime": 600,
+      "nSubCycle": 2
+    }
   },
   "monitors": [
     {

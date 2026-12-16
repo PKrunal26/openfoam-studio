@@ -56,10 +56,13 @@ export async function ensureOpenFoamImage(docker: Docker, options: {
 
 const ALLOWED_DOCKER_COMMANDS = new Set([
   'blockMesh',
+  'surfaceFeatures',
+  'snappyHexMesh',
   'checkMesh',
   'setFields',
   'foamRun',
   'foamToVTK',
+  'postProcess',
   'icoFoam',
   'simpleFoam',
   'pimpleFoam',
@@ -86,6 +89,23 @@ function shellEscape(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+const NUMBER = String.raw`-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?`
+const POINT = String.raw`\(${NUMBER} ${NUMBER} ${NUMBER}\)`
+/**
+ * The only `postProcess -func` specs the pipeline may ask for.
+ *
+ * The spec is built by classroom/server/derived.ts from the tutorial's own
+ * definition, never from anything a student typed, but it is matched here as
+ * well: `-func` takes a dictionary fragment, so an unchecked one would be a way
+ * past the case policy that guards every other dictionary in a run.
+ */
+const SEED_TAIL = String.raw`nPoints=\d{1,4},fields=\(\w{1,16}\),`
+  + String.raw`direction=(?:forward|backward|both),lifeTime=\d{1,6},nSubCycle=\d{1,3}\)$`
+const ALLOWED_FUNC_SPECS = [
+  new RegExp(String.raw`^streamlinesLine\(start=${POINT},end=${POINT},` + SEED_TAIL),
+  new RegExp(String.raw`^streamlinesPatch\(patch=\w{1,64},` + SEED_TAIL),
+]
+
 /** Restrict flags as well as executable names: -lib/-dict can bypass case policy. */
 export function assertAllowedCommandArgs(command: string, args: string[]): void {
   if (!Array.isArray(args)) throw new Error('Invalid command arguments')
@@ -93,9 +113,15 @@ export function assertAllowedCommandArgs(command: string, args: string[]): void 
     const argument = args[index]
     if (argument === '-case' && args[++index] === '/cavity') continue
     if (argument === '-noFunctionObjects') continue
+    if (command === 'snappyHexMesh' && argument === '-overwrite') continue
     if (command === 'foamToVTK' && ['-ascii', '-useTimeName', '-latestTime', '-noZero'].includes(argument!)) continue
     if (command === 'foamToVTK' && argument === '-fields' && /^\([\w. ]+\)$/.test(args[++index] ?? '')) continue
     if (command === 'foamToVTK' && argument === '-time' && /^[\d.eE:+,-]+$/.test(args[++index] ?? '')) continue
+    if (command === 'postProcess' && argument === '-time' && /^[\d.eE:+,-]+$/.test(args[++index] ?? '')) continue
+    if (command === 'postProcess' && argument === '-func') {
+      const spec = args[++index] ?? ''
+      if (ALLOWED_FUNC_SPECS.some(pattern => pattern.test(spec))) continue
+    }
     throw new Error(`Unsupported argument for ${command}: ${argument}`)
   }
 }

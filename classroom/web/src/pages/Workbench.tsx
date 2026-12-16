@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ArrowLeft, BookOpen, ChevronRight, RotateCcw } from 'lucide-react'
 import { isActive, type RunView } from '@c/api'
-import { navigate } from '@c/router'
+import { navigate, HOME } from '@c/router'
 import { useWorkbench, type RunViewKind } from '@c/store'
 import { Button, Mark, Spinner, Tag, cn, formatDuration, formatNumber } from '@c/ui/primitives'
 import { ComputeStatus, UserMenu } from './Dashboard'
@@ -105,7 +105,7 @@ export function Workbench({ tutorialId }: { tutorialId: string }) {
       <div className="flex h-full flex-col items-center justify-center gap-3">
         <p className="t-title text-[20px]">This tutorial could not be opened</p>
         <p className="text-ink-3">{loadError}</p>
-        <Button onClick={() => navigate('/')}><ArrowLeft size={15} /> All tutorials</Button>
+        <Button onClick={() => navigate(HOME)}><ArrowLeft size={15} /> All tutorials</Button>
       </div>
     )
   }
@@ -118,9 +118,9 @@ export function Workbench({ tutorialId }: { tutorialId: string }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-[52px] shrink-0 items-center gap-3 border-b pl-4 pr-2 text-[13px]">
-        <button type="button" className="-ml-[5px] flex h-9 w-9 shrink-0 items-center justify-center transition-colors hover:bg-wash" onClick={() => navigate('/')} title="All tutorials" aria-label="All tutorials"><Mark size={26} /></button>
+        <button type="button" className="-ml-[5px] flex h-9 w-9 shrink-0 items-center justify-center transition-colors hover:bg-wash" onClick={() => navigate(HOME)} title="All tutorials" aria-label="All tutorials"><Mark size={26} /></button>
         <nav className="flex min-w-0 items-center gap-2" aria-label="Breadcrumb">
-          <button type="button" className="shrink-0 text-ink-3 transition-colors hover:text-ink" onClick={() => navigate('/')}>Tutorials</button>
+          <button type="button" className="shrink-0 text-ink-3 transition-colors hover:text-ink" onClick={() => navigate(HOME)}>Tutorials</button>
           <ChevronRight size={13} className="shrink-0 text-ink-3" />
           <h1 className="t-title truncate text-[15px]" aria-current="page">{tutorial.title}</h1>
         </nav>

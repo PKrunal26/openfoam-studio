@@ -11,10 +11,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { assertSafeDictionary } from '../../core/run/casePolicy.js'
+import { assertSafeDictionary, GEOMETRY_ASSET } from '../../core/run/casePolicy.js'
 import { normalizeLF } from '../../core/project/files.js'
 import { OPENFOAM_IMAGE } from '../../core/docker/CommandRunner.js'
 import { evaluateNumber, renderTemplate, type Scope, type Value } from './expr.js'
+import type { StreamlineSeed } from './derived.js'
 
 /** Bump when the run pipeline changes in a way that invalidates stored results. */
 export const PIPELINE_VERSION = 2
@@ -120,7 +121,14 @@ export interface TutorialDef {
     defaultField: string
     fields: Record<string, { label: string; unit: string }>
     view: '+X' | '-X' | '+Y' | '-Y' | '+Z' | '-Z' | 'iso'
-    slice?: { normal: [number, number, number]; origin: [number, number, number] }
+    slice?: {
+      normal: [number, number, number]
+      origin: [number, number, number]
+      /** Where the slider starts, 0 to 1 across the bounding box. Defaults to the middle. */
+      position?: number
+    }
+    /** Seed line for the streamlines the pipeline traces after a solve. */
+    streamlines?: StreamlineSeed
   }
 }
 
@@ -129,6 +137,8 @@ export interface Tutorial {
   guide: string
   /** relPath ('/'-separated) → template text */
   templates: Map<string, string>
+  /** relPath → surface geometry copied into the case as it is, never templated. */
+  assets: Map<string, Buffer>
   defaults: Record<string, Value>
 }
 
@@ -142,13 +152,23 @@ const ID = /^[A-Za-z][A-Za-z0-9_]{0,40}$/
 const TUTORIAL_ID = /^[a-z][a-z0-9-]{1,40}$/
 const SECTION_NODES: SectionNode[] = ['model', 'materials', 'initialConditions', 'boundaryConditions', 'numerics', 'simulationControl', 'mesh']
 const MAX_OVERRIDE_BYTES = 256 * 1024
+const MAX_ASSET_BYTES = 32 * 1024 * 1024
 
 function fail(tutorial: string, message: string): never {
   throw new Error(`Tutorial "${tutorial}": ${message}`)
 }
 
-function readCaseTemplates(caseDir: string): Map<string, string> {
+/**
+ * Reads a tutorial's case directory, splitting it in two.
+ *
+ * Dictionaries are templates: text, rendered against the parameter set. Surface
+ * geometry for the mesher is not — it is compressed binary that has nothing to
+ * substitute, so it is carried through byte for byte and stays out of the
+ * workbench's editable files.
+ */
+function readCaseFiles(caseDir: string): { templates: Map<string, string>; assets: Map<string, Buffer> } {
   const templates = new Map<string, string>()
+  const assets = new Map<string, Buffer>()
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name)
@@ -157,12 +177,17 @@ function readCaseTemplates(caseDir: string): Map<string, string> {
       else if (entry.isFile()) {
         const rel = path.relative(caseDir, full).split(path.sep).join('/')
         if (!/^(?:0|constant|system)\//.test(rel)) throw new Error(`Unexpected file outside 0/, constant/, system/: ${rel}`)
-        templates.set(rel, normalizeLF(fs.readFileSync(full, 'utf8')))
+        if (GEOMETRY_ASSET.test(rel)) {
+          const data = fs.readFileSync(full)
+          if (data.byteLength > MAX_ASSET_BYTES) throw new Error(`Case geometry is too large: ${rel}`)
+          assets.set(rel, data)
+        } else templates.set(rel, normalizeLF(fs.readFileSync(full, 'utf8')))
       }
     }
   }
   walk(caseDir)
-  return new Map([...templates.entries()].sort(([a], [b]) => a.localeCompare(b)))
+  const sort = <T>(map: Map<string, T>) => new Map([...map.entries()].sort(([a], [b]) => a.localeCompare(b)))
+  return { templates: sort(templates), assets: sort(assets) }
 }
 
 function coerce(def: ParamDef, raw: unknown): { value: Value; error?: string } {
@@ -227,6 +252,8 @@ export function validateOverride(tutorial: Tutorial, relPath: string, content: s
 
 export interface RenderedCase {
   files: Map<string, string>
+  /** Surface geometry to write beside the rendered dictionaries, unchanged. */
+  assets: Map<string, Buffer>
   hash: string
   endTime: number
 }
@@ -249,8 +276,18 @@ export function renderCase(
   const hash = createHash('sha256')
   hash.update(`ofs-classroom:${PIPELINE_VERSION}:${OPENFOAM_IMAGE}:${tutorial.def.id}\0`)
   hash.update(JSON.stringify(tutorial.def.run.fields)).update('\0')
+  // Derived geometry is part of a result, so changing the seed makes a new one.
+  // Only mixed in when there is one: a tutorial that traces nothing keeps the
+  // hashes — and so the stored results — it had before tracing existed.
+  const seed = tutorial.def.results.streamlines
+  if (seed) hash.update(JSON.stringify(seed)).update('\0')
   for (const [relPath, content] of files) hash.update(relPath).update('\0').update(content).update('\0')
-  return { files, hash: hash.digest('hex').slice(0, 40), endTime: evaluateNumber(tutorial.def.run.endTime, scope) }
+  // Geometry is part of the case, so a changed surface makes a new result.
+  for (const [relPath, data] of tutorial.assets) hash.update(relPath).update('\0').update(data).update('\0')
+  return {
+    files, assets: tutorial.assets,
+    hash: hash.digest('hex').slice(0, 40), endTime: evaluateNumber(tutorial.def.run.endTime, scope),
+  }
 }
 
 function validateDefinition(def: TutorialDef, dirName: string): void {
@@ -316,13 +353,13 @@ export function loadTutorial(dir: string): Tutorial {
   validateDefinition(def, dirName)
   const guidePath = path.join(dir, 'guide.md')
   const guide = fs.existsSync(guidePath) ? normalizeLF(fs.readFileSync(guidePath, 'utf8')) : ''
-  const templates = readCaseTemplates(path.join(dir, 'case'))
+  const { templates, assets } = readCaseFiles(path.join(dir, 'case'))
   for (const section of def.sections) for (const item of section.items) for (const file of item.files ?? []) {
     if (!templates.has(file)) fail(def.id, `setting "${item.id}" references missing case file ${file}`)
   }
   const defaults: Record<string, Value> = {}
   for (const p of def.params) defaults[p.id] = p.default
-  const tutorial: Tutorial = { def, guide, templates, defaults }
+  const tutorial: Tutorial = { def, guide, templates, assets, defaults }
   // The defaults must render to a policy-clean case, with every constraint satisfied.
   const resolved = resolveParams(tutorial)
   const errors = resolved.issues.filter(issue => issue.level === 'error')

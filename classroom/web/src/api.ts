@@ -68,7 +68,12 @@ export interface TutorialDef {
     defaultField: string
     fields: Record<string, { label: string; unit: string }>
     view: string
-    slice?: { normal: [number, number, number]; origin: [number, number, number] }
+    slice?: {
+      normal: [number, number, number]
+      origin: [number, number, number]
+      /** Where the slider starts, 0 to 1 across the bounding box. Defaults to the middle. */
+      position?: number
+    }
   }
 }
 

@@ -4,7 +4,8 @@ import { COLORMAPS } from '@/lib/vtk/colormaps'
 import { colormapGradient } from '@/lib/vtk/colormapSamples'
 import type { DerivedDef, ParamDef, Value } from '@c/api'
 import { findItem, useViewerInfo, useWorkbench, type DisplayState } from '@c/store'
-import { Notice, Segmented, Select, Switch, cn, formatNumber } from '@c/ui/primitives'
+import { Notice, Segmented, Select, Slider, Switch, cn, formatNumber } from '@c/ui/primitives'
+import { loadState, onLoadState, type LoadState } from '@/lib/wasm/session'
 import { ItemIcon, SECTION_LABELS } from './icons'
 
 // ── Frame ────────────────────────────────────────────────────────────────────
@@ -225,6 +226,29 @@ export function GeometryInspector() {
 
 // ── Results ──────────────────────────────────────────────────────────────────
 
+/** Controls that belong to the switch above them, set in from it. */
+function Nested({ children }: { children: ReactNode }) {
+  return <div className="mb-2 mt-1 border-l-[3px] border-line pl-3">{children}</div>
+}
+
+/** "×1.4" — a multiplier of whatever the view would choose on its own. */
+const times = (value: number) => `\u00d7${value.toFixed(value < 1 ? 2 : 1)}`
+
+/**
+ * One line about the VTK runtime, shown only under the controls that need it.
+ *
+ * Contours and tubes are computed by VTK compiled to WebAssembly, which is a
+ * large download. Saying so is better than a control that does nothing for a
+ * few seconds the first time it is used.
+ */
+function FilterStatus() {
+  const [state, setState] = useState<LoadState>(loadState())
+  useEffect(() => onLoadState(setState), [])
+  if (state === 'loading') return <p className="mt-1 text-[12.5px] leading-snug text-ink-3">Loading the geometry filters…</p>
+  if (state === 'failed') return <p className="mt-1 text-[12.5px] leading-snug text-ink-3">The geometry filters could not be loaded, so this is drawn without them.</p>
+  return null
+}
+
 export function ResultsInspector({ runLabel }: { runLabel: string }) {
   const tutorial = useWorkbench((state) => state.tutorial)!
   const display = useWorkbench((state) => state.display)
@@ -279,9 +303,12 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
       <Block label="Show">
         {is3d && (
           <>
-            <Switch label="Cutting plane" checked={display.slice} onChange={(slice) => setDisplay({ slice })} />
+            <Switch
+              label="Cutting plane" hint="Colours the field on one plane through the volume and fades the outside to an outline."
+              checked={display.slice} onChange={(slice) => setDisplay({ slice })}
+            />
             {display.slice && (
-              <div className="mb-2 mt-1 border-l-[3px] border-line pl-3">
+              <Nested>
                 <Segmented label="Plane normal" value={display.sliceAxis} onChange={(sliceAxis) => setDisplay({ sliceAxis })} options={[{ value: 0, label: 'X' }, { value: 1, label: 'Y' }, { value: 2, label: 'Z' }]} />
                 <div className="mt-2 flex items-center gap-3">
                   <input
@@ -291,11 +318,65 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
                   />
                   <span className="t-mono w-9 text-right text-[12px] text-ink-3">{Math.round(display.slicePosition * 100)}%</span>
                 </div>
-              </div>
+              </Nested>
             )}
           </>
         )}
-        <Switch label="Velocity vectors" checked={display.vectors} onChange={(vectors) => setDisplay({ vectors })} />
+
+        <Switch
+          label={is3d ? 'Iso-surfaces' : 'Contour lines'}
+          hint={is3d
+            ? 'Surfaces joining every point of equal value. The outside fades so they can be seen inside the volume.'
+            : 'Lines joining every point of equal value, drawn over the field.'}
+          checked={display.contours} onChange={(contours) => setDisplay({ contours })}
+        />
+        {display.contours && (
+          <Nested>
+            <Slider
+              label="Levels" min={2} max={20} value={display.contourCount}
+              onChange={(contourCount) => setDisplay({ contourCount })}
+            />
+            <FilterStatus />
+          </Nested>
+        )}
+
+        <div className="mb-1 mt-0.5">
+          <Select
+            label="Velocity overlay" value={display.overlay} onChange={(overlay) => setDisplay({ overlay: overlay as DisplayState['overlay'] })}
+            options={[
+              { value: 'none', label: 'None' },
+              { value: 'arrows', label: 'Arrows', hint: 'direction and speed at mesh points' },
+              { value: 'streamlines', label: 'Streamlines', hint: 'the paths the flow follows' },
+              { value: 'particles', label: 'Moving particles', hint: 'tracers carried by the flow' },
+            ]}
+          />
+        </div>
+        {display.overlay === 'arrows' && (
+          <Nested>
+            <Slider label="Density" min={0.25} max={3} step={0.05} value={display.arrowDensity} format={times} onChange={(arrowDensity) => setDisplay({ arrowDensity })} />
+            <Slider label="Arrow size" min={0.3} max={3} step={0.05} value={display.arrowScale} format={times} onChange={(arrowScale) => setDisplay({ arrowScale })} />
+          </Nested>
+        )}
+        {display.overlay === 'streamlines' && (
+          <Nested>
+            <Slider label="Density" min={0.3} max={3} step={0.05} value={display.streamlineDensity} format={times} onChange={(streamlineDensity) => setDisplay({ streamlineDensity })} />
+            <Switch label="Draw as tubes" checked={display.streamlineTubes} onChange={(streamlineTubes) => setDisplay({ streamlineTubes })} />
+            {display.streamlineTubes && (
+              <>
+                <Slider label="Tube width" min={0.3} max={3} step={0.05} value={display.tubeWidth} format={times} onChange={(tubeWidth) => setDisplay({ tubeWidth })} />
+                <FilterStatus />
+              </>
+            )}
+          </Nested>
+        )}
+        {display.overlay === 'particles' && (
+          <Nested>
+            <Slider label="Particles" min={100} max={2000} step={50} value={display.particleCount} onChange={(particleCount) => setDisplay({ particleCount })} />
+            <Slider label="Trail length" min={4} max={40} step={1} value={display.particleTrail} onChange={(particleTrail) => setDisplay({ particleTrail })} />
+            <Slider label="Speed" min={0.25} max={3} step={0.05} value={display.particleSpeed} format={times} onChange={(particleSpeed) => setDisplay({ particleSpeed })} />
+          </Nested>
+        )}
+
         <Switch label="Mesh edges" checked={display.edges} onChange={(edges) => setDisplay({ edges })} disabled={is3d && display.slice} />
       </Block>
 

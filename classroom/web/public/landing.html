@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFOAM Studio</title>
+<meta name="description" content="Set up OpenFOAM in a form, run it in Docker, and read every file it wrote. With a browser classroom where the tutorials arrive already solved.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="canonical" href="https://openfoamstudio.online/">
+<meta property="og:title" content="OpenFOAM Studio">
+<meta property="og:description" content="Set up OpenFOAM in a form, run it in Docker, and read every file it wrote.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://openfoamstudio.online/">
+<meta property="og:image" content="https://openfoamstudio.online/shots/hero-field.png">
+<link rel="preload" href="/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Space Grotesk';src:url('/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2-variations');font-weight:300 700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url('/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url('/fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url('/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+
+:root{
+  --v0:#440154; --v1:#3b528b; --v2:#21918c; --v3:#5ec962; --v4:#fde725;
+  --paper:#fff; --wash:#f4f7f7; --line:#e1e7e8; --line-strong:#c5cfd1;
+  --ink:#0e1518; --ink-2:#3b484d; --ink-3:#68777c;
+  --primary:#177e7a; --primary-hover:#116562; --primary-tint:#e2f2f1;
+  --display:'Space Grotesk',ui-sans-serif,system-ui,sans-serif;
+  --sans:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gut:clamp(20px,5vw,64px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.65 var(--sans);
+  font-feature-settings:"ss01";-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+
+/* The five-step viridis band is the app's own mark. It opens the page and
+   divides it, so the site and the product read as one thing. */
+.band{display:flex;height:4px}
+.band i{flex:1}
+.band i:nth-child(1){background:var(--v0)}
+.band i:nth-child(2){background:var(--v1)}
+.band i:nth-child(3){background:var(--v2)}
+.band i:nth-child(4){background:var(--v3)}
+.band i:nth-child(5){background:var(--v4)}
+
+.wrap{max-width:1240px;margin:0 auto;padding-inline:var(--gut)}
+
+/* ── masthead ───────────────────────────────────────────── */
+.mast{border-bottom:1px solid var(--line)}
+.mast .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;height:62px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-family:var(--display);
+  font-weight:500;font-size:17px;letter-spacing:-.015em;white-space:nowrap}
+.mark{display:grid;grid-template-columns:repeat(3,5px);grid-template-rows:repeat(3,5px);gap:2px}
+.mark i{background:var(--line-strong)}
+.mark i:nth-child(1){background:var(--v0)}
+.mark i:nth-child(5){background:var(--v2)}
+.mark i:nth-child(6){background:var(--v3)}
+.mark i:nth-child(9){background:var(--v4)}
+.mast nav{display:flex;gap:26px;font-size:14.5px}
+.mast nav a{color:var(--ink-2);text-decoration:none;text-underline-offset:4px;white-space:nowrap}
+.mast nav a:hover{color:var(--ink);text-decoration:underline}
+
+/* ── hero ───────────────────────────────────────────────── */
+.hero{border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  gap:clamp(28px,5vw,64px);align-items:center;padding-block:clamp(44px,7vw,92px)}
+h1{font-size:clamp(38px,5.6vw,68px);line-height:1.0;letter-spacing:-.034em;max-width:12ch}
+.lead{margin-top:22px;font-size:clamp(17px,1.5vw,20px);line-height:1.56;color:var(--ink-2);max-width:46ch}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;height:46px;padding:0 22px;font:500 15.5px/1 var(--sans);
+  text-decoration:none;border:1px solid transparent;transition:background .14s,color .14s,border-color .14s}
+.btn-go{background:var(--primary);color:#fff}
+.btn-go:hover{background:var(--primary-hover)}
+.btn-ghost{border-color:var(--line-strong);color:var(--ink)}
+.btn-ghost:hover{border-color:var(--ink);background:var(--wash)}
+.meta{margin-top:22px;font:400 13.5px/1.6 var(--mono);color:var(--ink-3)}
+
+figure{margin:0}
+figcaption{margin-top:10px;font:400 12.5px/1.55 var(--mono);color:var(--ink-3)}
+.shot{border:1px solid var(--line)}
+
+/* ── a prose + specimen pair ────────────────────────────── */
+.pair{border-bottom:1px solid var(--line)}
+.pair .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
+  gap:clamp(28px,5vw,64px);padding-block:clamp(44px,6vw,80px);align-items:start}
+h2{font-size:clamp(27px,3.1vw,38px);line-height:1.1;letter-spacing:-.026em;max-width:16ch}
+.body{margin-top:18px;max-width:54ch;color:var(--ink-2)}
+.body p + p{margin-top:15px}
+
+.file{border:1px solid var(--line);font:400 13px/1.85 var(--mono);overflow-x:auto}
+.file header{display:flex;justify-content:space-between;gap:16px;padding:9px 14px;
+  border-bottom:1px solid var(--line);background:var(--wash);color:var(--ink-3);font-size:12px}
+.file pre{margin:0;padding:14px 0}
+.file .ln{display:block;padding:0 14px;white-space:pre}
+.file .ln.hit{background:var(--primary-tint);box-shadow:inset 3px 0 0 var(--primary)}
+.file .k{color:var(--v1)}
+.file .c{color:var(--ink-3)}
+
+/* ── classroom band, inverted ───────────────────────────── */
+.invert{background:var(--v0);color:#f3eef5}
+.invert .wrap{padding-block:clamp(48px,7vw,92px)}
+.invert h2{color:#fff;max-width:18ch}
+.invert .lead{color:#d6c7dd}
+.kicker{font:500 13px/1 var(--mono);color:var(--v3);margin-bottom:16px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:46px;
+  border-top:1px solid rgba(255,255,255,.22)}
+.facts div{padding:22px 30px 4px 0;border-right:1px solid rgba(255,255,255,.22)}
+.facts div + div{padding-left:30px}
+.facts div:last-child{border-right:0;padding-right:0}
+.facts h3{font-size:19px;letter-spacing:-.018em;color:#fff}
+.facts p{margin-top:9px;font-size:15px;line-height:1.6;color:#cdbcd5}
+.invert .btn-go{background:var(--v4);color:#2b0036}
+.invert .btn-go:hover{background:#fff}
+.invert .btn-ghost{border-color:rgba(255,255,255,.4);color:#fff}
+.invert .btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+.invert figcaption{color:#b6a3bf}
+.invert .shot{border-color:rgba(255,255,255,.28)}
+.gallery{display:grid;grid-template-columns:1fr;gap:26px;margin-top:46px}
+
+/* ── closing ────────────────────────────────────────────── */
+.limits .wrap{padding-block:clamp(44px,6vw,80px)}
+.limits .body{max-width:62ch}
+footer{border-top:1px solid var(--line);background:var(--wash)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:18px 40px;justify-content:space-between;
+  padding-block:30px;font-size:14px;color:var(--ink-3)}
+footer a{color:var(--ink-2);text-underline-offset:3px}
+footer .legal{max-width:62ch;font-size:12.5px;line-height:1.6}
+
+/* Wide figures keep their width on a phone and scroll sideways. */
+.scroller{overflow-x:auto;overscroll-behavior-x:contain}
+.scroller > *{min-width:720px}
+
+@media (max-width:900px){
+  .hero .wrap,.pair .wrap{grid-template-columns:minmax(0,1fr)}
+  h1{max-width:none}
+  .facts{grid-template-columns:minmax(0,1fr);border-top:0}
+  .facts div,.facts div + div{border-right:0;border-top:1px solid rgba(255,255,255,.22);
+    padding:20px 0 4px}
+  .mast nav{gap:18px}
+}
+@media (max-width:560px){
+  .mast nav a.hide-sm{display:none}
+  .btn{width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="band" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      OpenFOAM Studio
+    </a>
+    <nav>
+      <a href="#classroom">Classroom</a>
+      <a href="#desktop" class="hide-sm">Desktop app</a>
+      <a href="https://github.com/PKrunal26/openfoam-studio" class="hide-sm">GitHub</a>
+      <a href="/classroom">Sign in</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>OpenFOAM without the dictionary files.</h1>
+      <p class="lead">Describe the flow in a form. Studio writes the case, runs OpenFOAM&nbsp;13 in
+        Docker, and shows you every file it generated. For teaching there is a browser classroom
+        where the tutorials arrive already solved.</p>
+      <div class="actions">
+        <a class="btn btn-go" href="/classroom">Open the classroom</a>
+        <a class="btn btn-ghost" href="https://github.com/PKrunal26/openfoam-studio/releases">Get the desktop app</a>
+      </div>
+      <p class="meta">MIT licensed · OpenFOAM 13 · macOS, Windows, browser</p>
+    </div>
+    <figure>
+      <img class="shot" src="/shots/hero-field.png" width="1246" height="622" alt="Velocity magnitude in the wake of a cylinder, drawn in the viridis colormap: a von Karman vortex street of alternating fast and slow lobes." fetchpriority="high">
+      <figcaption>Flow around a cylinder, Re 100. Velocity magnitude at t = 149.7 s, 0 to 1.401 m/s.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="wrap">
+    <div>
+      <h2>The case stays visible.</h2>
+      <div class="body">
+        <p>OpenFOAM is configured by hand-editing a directory of dictionaries, and that is where
+          most people stop. Studio generates those dictionaries from the form, marks the lines your
+          settings changed, and lets you edit any of them by hand before the solver starts.</p>
+        <p>Nothing is hidden behind the interface, so what you come away knowing is OpenFOAM
+          itself rather than one more wrapper around it.</p>
+      </div>
+    </div>
+    <figure>
+      <div class="file">
+        <header><span>0/U</span><span>written from the form</span></header>
+        <pre><span class="ln"><span class="c">// velocity, cylinder in a channel</span></span><span class="ln">dimensions      [0 1 -1 0 0 0 0];</span><span class="ln">internalField   uniform (0 0 0);</span><span class="ln"> </span><span class="ln">boundaryField</span><span class="ln">{</span><span class="ln">    inlet</span><span class="ln">    {</span><span class="ln">        <span class="k">type</span>            fixedValue;</span><span class="ln hit">        <span class="k">value</span>           uniform (1 0 0);</span><span class="ln">    }</span><span class="ln">    cylinder</span><span class="ln">    {</span><span class="ln">        <span class="k">type</span>            noSlip;</span><span class="ln">    }</span><span class="ln">}</span></pre>
+      </div>
+      <figcaption>The tinted line is the one your inlet speed changed.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="invert" id="classroom">
+  <div class="wrap">
+    <p class="kicker">OpenFOAM Studio for Classroom</p>
+    <h2>A CFD course that runs on one small machine.</h2>
+    <p class="lead">Students sign in with a class code, open a tutorial that is already solved,
+      read how it was set up, then change one setting and re-run it on the shared server.
+      No install, no Docker, no language model and no per-student cost.</p>
+
+    <div class="facts">
+      <div>
+        <h3>Tutorials arrive solved</h3>
+        <p>Every tutorial is solved once when the server starts. A student's first screen is a
+          finished run they can read, not an empty case waiting to fail.</p>
+      </div>
+      <div>
+        <h3>One solve serves the class</h3>
+        <p>A run is keyed by a hash of the case files it generates. Thirty students doing the same
+          exercise trigger one solve; the other twenty-nine get the stored result instantly.</p>
+      </div>
+      <div>
+        <h3>Runs stay bounded</h3>
+        <p>Two to sixty seconds each, with a wall-clock limit, range-checked inputs and a fixed
+          number of solver slots behind a queue. The machine is never oversubscribed.</p>
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:38px">
+      <a class="btn btn-go" href="/classroom">Experience it now</a>
+      <a class="btn btn-ghost" href="/classroom">Instructor sign-in</a>
+    </div>
+
+    <div class="gallery">
+      <figure>
+        <div class="scroller"><img class="shot" src="/shots/tutorials.png" width="2000" height="1250" alt="The tutorials page: a grid of cards, each with a preview of its solved flow field, a title, a difficulty level and the student's own run count." loading="lazy"></div>
+        <figcaption>Seven tutorials, 2D and 3D, each with the student's own run count.</figcaption>
+      </figure>
+      <figure>
+        <div class="scroller"><img class="shot" src="/shots/workbench.png" width="2000" height="1250" alt="The workbench: a sidebar of setup steps on the left, the solution-field controls in the middle, and the coloured velocity field with a time slider on the right." loading="lazy"></div>
+        <figcaption>The workbench. Setup on the left, the field and its controls on the right,
+          and the real case files one click away.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="pair" id="desktop">
+  <div class="wrap">
+    <div>
+      <h2>The desktop app, for your own cases.</h2>
+      <div class="body">
+        <p>Describe a supported flow problem, review the case Studio wrote, and run OpenFOAM 13
+          in Docker on your own machine. Results stay local; so does the mesh.</p>
+        <p>AI assistance is bring-your-own-key — an API key, a compatible endpoint, or a signed-in
+          Codex or Claude Code CLI. Studio never bills you for tokens because it never holds the key.</p>
+        <p>macOS and Windows builds are on <a href="https://github.com/PKrunal26/openfoam-studio/releases">GitHub releases</a>.
+          Docker has to be installed and running.</p>
+      </div>
+    </div>
+    <figure>
+      <img class="shot" src="/shots/city-field.png" width="1100" height="1109" alt="A three-dimensional city block in the viewer: grey building blocks inside a translucent domain, with wind speed coloured on a horizontal plane cutting through them." loading="lazy">
+      <figcaption>The 3D viewer, shared by both editions. Wind around a city block,
+        velocity on a cutting plane, 0 to 17.64 m/s.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="limits">
+  <div class="wrap">
+    <h2>What this is not, yet.</h2>
+    <div class="body">
+      <p>OpenFOAM Studio is early. The validated target is a laminar incompressible lid-driven
+        cavity at Re 100; any other physics, provider or workflow needs its own release evidence
+        before you should trust a number that comes out of it.</p>
+      <p>A mesh check passing and a solver finishing are not the same thing as agreement with a
+        benchmark. Read the
+        <a href="https://github.com/PKrunal26/openfoam-studio/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a>
+        before using any result to make a decision. Desktop installers are not yet signed or notarized.</p>
+      <p>Questions, or want it in a course? <a href="mailto:hello@openfoamstudio.online">hello@openfoamstudio.online</a>.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><a href="mailto:hello@openfoamstudio.online">hello@openfoamstudio.online</a> ·
+        <a href="https://github.com/PKrunal26/openfoam-studio">GitHub</a> ·
+        <a href="/classroom">Classroom</a></p>
+      <p class="legal" style="margin-top:12px">MIT licensed. This offering is not approved or endorsed by
+        OpenCFD Limited, producer and distributor of the OpenFOAM software via www.openfoam.com,
+        and owner of the OPENFOAM and OpenCFD trademarks.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
