@@ -889,3 +889,25 @@ Use one entry per work session.
   ("OpenFOAM Studio Preview"), port 3466, OFS_ENGINE=demo, so an installed release is untouched.
 - Notes: the Case Model is not yet compiled into the case; runs use the recorded cavity
   regardless of scenario (labelled in the UI). Compiler arrives in P3.
+
+## 2026-12-16 — Native ESI P1: Shape builder
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: Geometry Studio's first slice. `core/caseModel/geometry.ts` adds pure part
+  operations (add, update, remove), rotated bounds, and a wind tunnel sized from the solid
+  parts: 3 lengths upstream, 8 downstream, 3 to the sides and above, floor at the ground.
+  `GeometryPart` gains optional `rotation` (degrees, XYZ). A shared
+  `useCaseModelStore` loads the Case Model once and debounces saves; the Case Model view
+  now uses it. New Workbench item "Shape builder": a three.js viewport (z up, flow +x)
+  with orbit, a move/turn/size gizmo (W/E/R, snapping), click to pick, Delete to remove,
+  fit-to-shapes and fit-to-tunnel, holes drawn translucent; an inspector with exact
+  position/size/turn fields and the tunnel readout. Built from the existing primitives.
+- Files: `core/caseModel/{caseModel,geometry}.ts`, `renderer/lib/caseModel.ts`,
+  `renderer/store/{useCaseModelStore,useWorkbenchStore}.ts`,
+  `renderer/components/workbench/{GeometryStudio,ShapeViewport,CaseModelView,Sidebar,Workbench}.tsx`,
+  `tests/unit/geometry.test.ts`, `tests/unit/renderer/caseModelStore.test.ts`,
+  `package.json` (three, @types/three), `docs/TODO.md`, `docs/plans/2026-12-16-native-esi.md`, `CLAUDE.md`
+- Verification: geometry tests written first and seen failing; the store tests came after
+  the store. Unit suite 430/430, typecheck clean. In the browser: added a box and a cylinder,
+  dragged the cylinder, marked it a hole, and saw the tunnel resize and project.json update on disk.
+- Notes: holes are not cut yet (no CSG); the shapes are not meshed or run (phase 3).

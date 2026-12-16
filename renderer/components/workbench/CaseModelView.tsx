@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import * as api from '@/lib/api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useCaseModelStore } from '@/store/useCaseModelStore'
 import { reynoldsNumber, scenarioById, validateCaseModel, type CaseModel, type CaseModelIssue } from '@/lib/caseModel'
 import { useProjectStore } from '@/store/useProjectStore'
 import { Loading, Notice, Spinner } from '@/components/ui/primitives'
@@ -65,29 +65,15 @@ function regime(re: number): string {
 /** The Case Model as a form, beside its live JSON. Edits save automatically. */
 export function CaseModelView() {
   const projectId = useProjectStore((s) => s.project?.id ?? null)
-  const [model, setModel] = useState<CaseModel | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { model, state, error, load, set } = useCaseModelStore()
 
-  useEffect(() => {
-    if (!projectId) return
-    let live = true
-    setModel(null); setError(null)
-    api.getCaseModel(projectId).then((r) => { if (live) setModel(r.model) }).catch((e) => { if (live) setError(e instanceof Error ? e.message : String(e)) })
-    return () => { live = false; if (timer.current) clearTimeout(timer.current) }
-  }, [projectId])
+  useEffect(() => { if (projectId) void load(projectId) }, [projectId, load])
 
   const update = (patch: Patch) => {
-    if (!model || !projectId) return
+    if (!model) return
     const next = structuredClone(model)
     patch(next)
-    setModel(next)
-    setState('saving')
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      api.saveCaseModel(projectId, next).then(() => setState('saved')).catch((e) => { setState('error'); setError(e instanceof Error ? e.message : String(e)) })
-    }, 450)
+    set(next)
   }
 
   if (error && !model) return <main className="min-w-0 flex-1 p-8"><Notice tone="error">{error}</Notice></main>

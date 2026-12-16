@@ -23,6 +23,8 @@ export interface GeometryPart {
   size: [number, number, number]
   /** A hole is subtracted from the solid parts it overlaps. */
   hole: boolean
+  /** Turn about x, then y, then z, in degrees (three.js 'XYZ' order). Missing means none. */
+  rotation?: [number, number, number]
 }
 
 export interface CaseModel {

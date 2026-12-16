@@ -15,8 +15,11 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `done` · P0 engine seam: `core/engine` (OFS_ENGINE demo|docker, Demo executor), server wired
 - `done` · P0 Case Model: `core/caseModel`, `project.json`, GET/PUT `/api/projects/:id/model`, scenarios
 - `done` · P0 UI: Apple-style tokens, scenario cards on Home, Case Model view, Learn placeholder, Preview badge
-- `in-progress` · P0 DMG built and handed over
-- `pending` · P1 Geometry Studio (three.js + Manifold primitives into the Case Model)
+- `done` · P0 DMG built and handed over (`OpenFOAM-Studio-Preview-P0-arm64.dmg`)
+- `pending` · Revert the P0 global restyle (SF font, blue, rounded, gradient cards) to the classroom design language in docs/UI_SPEC.md; user flagged it
+- `done` · P1 Shape builder: three.js editor, box/cylinder/sphere, move/turn/size gizmo, holes, auto-sized wind tunnel, saved to project.json
+- `in-progress` · P1 DMG
+- `pending` · Manifold CSG (holes actually cut, STL export) — moved to P3 with the mesher
 - `pending` · P2 native ESI engine on Mac via the openfoam-app bundle
 - `pending` · P3 case compiler + snappyHexMesh + simpleFoam on the user's shape
 - `pending` · P4 Windows; P5 heat/mixing, parts, STEP, AI on the Case Model; P6 more solvers

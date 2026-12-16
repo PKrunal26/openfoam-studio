@@ -11,7 +11,7 @@ renderer/               Vite + React + TS frontend, Classroom design (Zustand, M
 demo/server.ts          HTTP server on port 3456 — REST API + SSE streaming, serves renderer/dist/
 demo/electron-main.cjs  Electron entry point — spawns server.ts as child process; hidden title bar (renderer header drags)
 demo/projects/<id>/     Persistence: meta.json + case/ + runs.jsonl + commands.jsonl + runs/<runId>.log
-core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths, engine/ Demo executor, caseModel/ project.json schema)
+core/                   Reusable Node.js modules (AgentLoop, tools, DocsIndex, FileGenerator, CommandRunner, ErrorRecovery, caseLint, health, llm, paths, engine/ Demo executor, caseModel/ project.json schema + geometry ops)
 tests/                  Stage-gated, never skip stages · spikes/ = throwaway experiments, never packaged (claude-plugin-probe)
 wiki/                   CFD knowledge base in markdown, no vector DB — shipped inside packaged builds
 docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run scrape:docs` to populate)
@@ -19,7 +19,7 @@ docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run sc
 ## Stack
 Electron shell + Vite + React + TypeScript renderer
 Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitives.tsx) + IBM Plex + lucide-react
-Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view
+Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view, three.js for the Shape builder
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
 OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker. Branch native/esi moves to native ESI OpenFOAM; plan docs/plans/2026-12-16-native-esi.md

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Box, Braces, FileCode, Play, Square } from 'lucide-react'
+import { BookOpen, Box, Braces, FileCode, Play, Shapes, Square } from 'lucide-react'
 import { SECTION_LABELS } from '@/lib/foam/deriveSetup'
 import { retryCaseTexts, type SetupState } from '@/hooks/useSetup'
 import * as api from '@/lib/api'
@@ -89,6 +89,7 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
         </Group>
 
         <Group label="Geometry">
+          <Row icon={<Shapes size={15} strokeWidth={1.75} />} label="Shape builder" title="Build the body from boxes, cylinders and spheres" selected={selection.kind === 'shapes'} onClick={() => select({ kind: 'shapes' })} />
           <Row icon={<Box size={15} strokeWidth={1.75} />} label="Mesh and patches" selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
         </Group>
 

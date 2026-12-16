@@ -19,6 +19,7 @@ import { boundaryKeys, GeometryViewport, GeometryWorkspace, MeshActionContext } 
 import { CaseFilesView } from './CaseFilesView'
 import { CaseModelView } from './CaseModelView'
 import { LearnView } from './LearnView'
+import { GeometryStudio } from './GeometryStudio'
 import { ResultsWorkspace } from './ResultsWorkspace'
 import { CommandsView, ConvergenceView, LogView, RunHeader, hasFields } from './RunViews'
 
@@ -284,6 +285,7 @@ function Content({ selection, setup, assistantOpen, onOpenAssistant }: {
   if (selection.kind === 'files') return <CaseFilesView path={selection.path} />
   if (selection.kind === 'model') return <CaseModelView />
   if (selection.kind === 'learn') return <LearnView />
+  if (selection.kind === 'shapes') return <GeometryStudio />
 
   if (selection.kind === 'setup') {
     const patch = selection.itemId.startsWith('bc:') ? selection.itemId.slice(3) : null

@@ -11,6 +11,7 @@ export type Selection =
   | { kind: 'files'; path?: string }
   | { kind: 'run'; runId: string; view: RunView }
   | { kind: 'model' }
+  | { kind: 'shapes' }
   | { kind: 'learn' }
 
 interface WorkbenchState {
