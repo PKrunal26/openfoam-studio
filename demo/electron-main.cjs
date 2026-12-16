@@ -191,8 +191,16 @@ function startServer() {
     if (!message || message.type !== 'ofs-credentials' || typeof message.id !== 'string') return
     const reply = { type: 'ofs-credentials-reply', id: message.id }
     try {
-      if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend?.() === 'basic_text') throw new Error('OS credential encryption is unavailable. Unlock the system keychain and relaunch.')
       const file = path.join(app.getPath('userData'), 'credentials.enc')
+      // Nothing saved yet: answer without touching the keychain. Asking it blocks on a
+      // macOS prompt (every unsigned rebuild is a new app to the keychain), and the
+      // server gives up after 5 s.
+      if (message.action === 'load' && !fs.existsSync(file)) {
+        reply.keys = {}
+        serverProc?.send(reply)
+        return
+      }
+      if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend?.() === 'basic_text') throw new Error('OS credential encryption is unavailable. Unlock the system keychain and relaunch.')
       if (message.action === 'load') {
         reply.keys = fs.existsSync(file) ? JSON.parse(safeStorage.decryptString(fs.readFileSync(file))) : {}
       } else if (message.action === 'save') {

@@ -911,3 +911,19 @@ Use one entry per work session.
   the store. Unit suite 430/430, typecheck clean. In the browser: added a box and a cylinder,
   dragged the cylinder, marked it a hole, and saw the tunnel resize and project.json update on disk.
 - Notes: holes are not cut yet (no CSG); the shapes are not meshed or run (phase 3).
+
+## 2026-12-16 — Packaged app: no keychain prompt when no keys are saved
+
+- Actor: Claude Opus 5.5 (claude-code), branch `native/esi`
+- Summary: The packaged P1 preview's server died at launch with "Credential broker timed
+  out". Electron's credential handler called `safeStorage.isEncryptionAvailable()` before
+  checking for `credentials.enc`. On an unsigned rebuild that raises a macOS keychain prompt;
+  the server waits only 5 s and then crashes with an unhandled rejection. `load` now answers
+  `{}` without touching the keychain when no credentials file exists. This also affects the
+  main app's fresh installs.
+- Files: `demo/electron-main.cjs`, `docs/AGENT_CHANGES.md`
+- Verification: rebuilt the P1 DMG; the packaged app started, `/api/engine` answered
+  `preview: "P1"`, with no prompt. No unit test: the handler lives in Electron's main
+  process, which vitest cannot load.
+- Notes: still open: with saved keys, a slow answer to the keychain prompt kills the server
+  after 5 s. A longer timeout or a non-fatal failure is the follow-up.
