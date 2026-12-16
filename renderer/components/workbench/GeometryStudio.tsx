@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Circle, Cylinder, Focus, Maximize, Trash2 } from 'lucide-react'
-import { addPart, removePart, updatePart, windTunnel, type GeometryPart, type PartKind, type Vec3 } from '@/lib/caseModel'
+import { LIBRARY, addLibraryItem, addPart, removePart, updatePart, windTunnel, type GeometryPart, type PartKind, type Vec3 } from '@/lib/caseModel'
 import { useCaseModelStore } from '@/store/useCaseModelStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { Block, Button, IconButton, Loading, Notice, Readout, Segmented, Switch, formatNumber } from '@/components/ui/primitives'
@@ -69,6 +69,13 @@ export function GeometryStudio() {
     set(result.model)
     setSelectedId(result.part.id)
   }
+  const addItem = (itemId: string) => {
+    if (!model) return
+    const result = addLibraryItem(model, itemId)
+    set(result.model)
+    setSelectedId(result.ids[0] ?? null)
+    setFrame((f) => ({ target: 'parts', nonce: f.nonce + 1 }))
+  }
   const patch = (id: string, change: Partial<Omit<GeometryPart, 'id'>>) => { if (model) set(updatePart(model, id, change)) }
   const remove = (id: string) => {
     if (!model) return
@@ -111,6 +118,15 @@ export function GeometryStudio() {
             <Button size="sm" onClick={() => add('cylinder')}><Cylinder size={14} /> Cylinder</Button>
             <Button size="sm" onClick={() => add('sphere')}><Circle size={14} /> Sphere</Button>
           </div>
+        </Block>
+
+        <Block label="Parts library">
+          <div className="grid grid-cols-2 gap-1.5">
+            {LIBRARY.map((item) => (
+              <Button key={item.id} size="sm" title={item.summary} onClick={() => addItem(item.id)}>{item.title}</Button>
+            ))}
+          </div>
+          <p className="mt-2 text-[12.5px] leading-snug text-ink-3">Built from simple parts, sized to the reference length. Edit or delete any piece below.</p>
         </Block>
 
         <Block label="Parts" action={<span className="font-mono text-[11px] text-ink-4">{parts.length}</span>}>
@@ -160,7 +176,7 @@ export function GeometryStudio() {
         {!isTunnel && (
           <Notice tone="info" className="mt-6">This scenario's flow domain ({model.geometry.domain === 'pipe-interior' ? 'pipe interior' : 'box'}) is not drawn yet. Shapes are saved with the project.</Notice>
         )}
-        <Notice tone="warning" className="mt-6">Preview: runs still replay the recorded cavity. Meshing these shapes arrives in phase 3.</Notice>
+        <p className="mt-6 text-[12.5px] leading-snug text-ink-3">Run simulation meshes these shapes with snappyHexMesh and solves with simpleFoam. Holes are drawn but not cut yet.</p>
       </Frame>
 
       <main className="relative min-w-0 flex-1">

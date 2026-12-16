@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useCaseModelStore } from '@/store/useCaseModelStore'
-import { reynoldsNumber, scenarioById, validateCaseModel, type CaseModel } from '@/lib/caseModel'
+import { applyQuickEdit, reynoldsNumber, scenarioById, validateCaseModel, type CaseModel } from '@/lib/caseModel'
 import { useProjectStore } from '@/store/useProjectStore'
-import { Block, Loading, Notice, Readout, Segmented, formatNumber } from '@/components/ui/primitives'
-import { DemoChip } from '@/components/ui/PreviewBadge'
+import { Block, Button, Loading, Notice, Readout, Segmented, formatNumber } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 import { Frame } from './Frame'
 
@@ -55,6 +54,38 @@ function regime(re: number): string {
 }
 
 const toNumber = (text: string) => (text.trim() === '' ? NaN : Number(text))
+
+/** Plain-language changes, applied without an AI key; anything not understood is listed back. */
+function QuickEdit({ model, onApply }: { model: CaseModel; onApply: (next: CaseModel) => void }) {
+  const [text, setText] = useState('')
+  const [result, setResult] = useState<{ changes: string[]; unknown: string[] } | null>(null)
+  const submit = () => {
+    if (!text.trim()) return
+    const out = applyQuickEdit(model, text)
+    if (out.changes.length) onApply(out.model)
+    setResult({ changes: out.changes, unknown: out.unknown })
+    if (!out.unknown.length) setText('')
+  }
+  return (
+    <div className="shrink-0 border-b px-4 py-3">
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        <input
+          className="field-input h-8 min-w-0 flex-1 text-[13px]" aria-label="Quick edit" spellCheck={false}
+          placeholder="Type a change: speed 20 m/s, water, finer mesh, add a car, heat the body to 80 °C"
+          value={text} onChange={(e) => setText(e.target.value)}
+        />
+        <Button size="sm" type="submit" disabled={!text.trim()}>Apply</Button>
+      </form>
+      {result && (
+        <p className="mt-1.5 text-[12.5px] text-ink-3">
+          {result.changes.length > 0 && <span className="text-ink-2">{result.changes.join(' · ')}</span>}
+          {result.changes.length > 0 && result.unknown.length > 0 && ' · '}
+          {result.unknown.length > 0 && <span className="text-bad">Not understood: {result.unknown.join(', ')}. Ask the Assistant.</span>}
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** The Case Model as forms in the Inspector, with its saved JSON beside it. */
 export function CaseModelView() {
@@ -111,6 +142,28 @@ export function CaseModelView() {
           </div>
         </Block>
 
+        {model.geometry.domain !== 'box' && (
+          <Block label="Heat and dye">
+            <Segmented label="Carried by the flow" value={model.physics.scalar?.kind ?? 'off'}
+              onChange={(v) => update((d) => {
+                if (v === 'off') delete d.physics.scalar
+                else d.physics.scalar = v === 'heat' ? { kind: 'heat', ambient: 20, source: 60 } : { kind: 'dye', ambient: 0, source: 1 }
+              })}
+              options={[{ value: 'off', label: 'Off' }, { value: 'heat', label: 'Heat' }, { value: 'dye', label: 'Dye' }]} />
+            {model.physics.scalar?.kind === 'heat' && (
+              <>
+                <ValueField label="Incoming temperature" unit="°C" value={model.physics.scalar.ambient} onCommit={(v) => update((d) => { if (d.physics.scalar) d.physics.scalar.ambient = toNumber(v) })} />
+                <ValueField label="Parts held at" unit="°C" value={model.physics.scalar.source} onCommit={(v) => update((d) => { if (d.physics.scalar) d.physics.scalar.source = toNumber(v) })} />
+              </>
+            )}
+            {model.physics.scalar && (
+              <p className="mt-1 text-[12.5px] leading-snug text-ink-3">
+                {model.physics.scalar.kind === 'heat' ? 'Temperature is carried and spread by the flow; it does not make warm air rise.' : 'The parts release dye at concentration 1; colour Fields by dye to see where it goes.'}
+              </p>
+            )}
+          </Block>
+        )}
+
         <Block label="Mesh and run">
           <Segmented label="Mesh fineness" value={model.mesh.fineness} onChange={(v) => update((d) => { d.mesh.fineness = v })}
             options={[{ value: 'coarse', label: 'Coarse' }, { value: 'medium', label: 'Medium' }, { value: 'fine', label: 'Fine' }]} />
@@ -128,8 +181,9 @@ export function CaseModelView() {
           <span className="font-mono text-[12.5px]">project.json</span>
           <span className="hidden truncate text-[12.5px] text-ink-3 xl:inline">Read-only. Edit with the forms.</span>
           <div className="flex-1" />
-          <DemoChip>Not compiled until phase 3</DemoChip>
+          {model.geometry.domain !== 'box' && <span className="shrink-0 text-[12.5px] text-ink-3">Compiled into OpenFOAM files when saved and on every run</span>}
         </div>
+        <QuickEdit model={model} onApply={set} />
         <pre className="min-h-0 flex-1 overflow-auto bg-wash px-5 py-4 font-mono text-[12.5px] leading-[1.65] text-ink-2">{JSON.stringify(model, null, 2)}</pre>
       </main>
     </>

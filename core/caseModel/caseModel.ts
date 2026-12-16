@@ -12,6 +12,14 @@ export type TimeMode = 'steady' | 'transient'
 export type Domain = 'wind-tunnel' | 'pipe-interior' | 'box'
 export type MeshFineness = 'coarse' | 'medium' | 'fine'
 export type FaceTag = 'inlet' | 'outlet' | 'wall' | 'symmetry'
+/** A passive scalar carried by the flow (phase 5): heat from a warm body, or dye released by it. No buoyancy. */
+export interface ScalarSetup {
+  kind: 'heat' | 'dye'
+  /** Incoming air or water: °C for heat, concentration for dye. */
+  ambient: number
+  /** Value held on the parts' surfaces. */
+  source: number
+}
 
 export interface GeometryPart {
   id: string
@@ -33,7 +41,7 @@ export interface CaseModel {
   scenario: ScenarioId
   fluid: { name: string; density: number; kinematicViscosity: number }
   flow: { speed: number; referenceLength: number }
-  physics: { turbulence: Turbulence; timeMode: TimeMode }
+  physics: { turbulence: Turbulence; timeMode: TimeMode; scalar?: ScalarSetup }
   geometry: { domain: Domain; parts: GeometryPart[]; faceTags: Record<string, FaceTag> }
   mesh: { fineness: MeshFineness }
   run: { endTime: number; writeInterval: number }
@@ -47,8 +55,8 @@ export interface Scenario {
   defaults: Omit<CaseModel, 'version' | 'name' | 'scenario'>
 }
 
-const AIR = { name: 'Air (20 °C)', density: 1.2, kinematicViscosity: 1.5e-5 }
-const WATER = { name: 'Water (20 °C)', density: 998, kinematicViscosity: 1.0e-6 }
+export const AIR = { name: 'Air (20 °C)', density: 1.2, kinematicViscosity: 1.5e-5 }
+export const WATER = { name: 'Water (20 °C)', density: 998, kinematicViscosity: 1.0e-6 }
 
 export const SCENARIOS: readonly Scenario[] = [
   {

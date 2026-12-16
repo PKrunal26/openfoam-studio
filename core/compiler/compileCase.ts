@@ -288,7 +288,7 @@ functions
 `, 'system')
 }
 
-function fvSchemes(turbulent: boolean): string {
+function fvSchemes(turbulent: boolean, scalarField?: string): string {
   return dict('dictionary', 'fvSchemes', `
 ddtSchemes      { default steadyState; }
 
@@ -302,8 +302,7 @@ divSchemes
 {
     default         none;
     div(phi,U)      bounded Gauss linearUpwind grad(U);
-${turbulent ? '    div(phi,k)      bounded Gauss upwind;\n    div(phi,omega)  bounded Gauss upwind;\n' : ''}    div(phi,T)      bounded Gauss upwind;
-    div((nuEff*dev2(T(grad(U))))) Gauss linear;
+${turbulent ? '    div(phi,k)      bounded Gauss upwind;\n    div(phi,omega)  bounded Gauss upwind;\n' : ''}${scalarField ? `    div(phi,${scalarField})  bounded Gauss upwind;\n` : ''}    div((nuEff*dev2(T(grad(U))))) Gauss linear;
 }
 
 laplacianSchemes { default Gauss linear limited corrected 0.33; }
@@ -313,8 +312,9 @@ wallDist        { method meshWave; }
 `, 'system')
 }
 
-function fvSolution(turbulent: boolean): string {
-  const fields = turbulent ? '(U|k|omega)' : 'U'
+function fvSolution(turbulent: boolean, scalarField?: string): string {
+  const names = ['U', ...(turbulent ? ['k', 'omega'] : []), ...(scalarField ? [scalarField] : [])]
+  const fields = names.length > 1 ? `(${names.join('|')})` : 'U'
   return dict('dictionary', 'fvSolution', `
 solvers
 {
@@ -392,6 +392,40 @@ ${entries.join('\n')}
 `, '0')
 }
 
+function scalarFile(field: string, kind: 'heat' | 'dye', d: Domain, ambient: number, source: number, hasBody: boolean): string {
+  const role = (r: 'inlet' | 'outlet' | 'wall' | 'slip') => r === 'inlet' ? `type fixedValue; value uniform ${num(ambient)};`
+    : r === 'outlet' ? `type inletOutlet; inletValue uniform ${num(ambient)}; value uniform ${num(ambient)};`
+    : 'type zeroGradient;'
+  const entries = d.patches.map((p) => `    ${p.name}\n    {\n        ${role(p.role)}\n    }`)
+  if (hasBody) entries.push(`    "body.*"\n    {\n        type fixedValue; value uniform ${num(source)};\n    }`)
+  return dict('volScalarField', field, `
+dimensions      ${kind === 'heat' ? '[0 0 0 1 0 0 0]' : '[0 0 0 0 0 0 0]'};
+
+internalField   uniform ${num(ambient)};
+
+boundaryField
+{
+${entries.join('\n')}
+}
+`, '0')
+}
+
+function scalarFunction(field: string, kind: 'heat' | 'dye', model: CaseModel): string {
+  // Diffusivity = alphaD·nu + alphaDt·nut: Prandtl (heat) or Schmidt (dye) number of air or water.
+  const water = model.fluid.kinematicViscosity < 5e-6
+  const laminar = kind === 'heat' ? (water ? 7 : 0.71) : (water ? 1000 : 1)
+  return `
+    ${field}Transport
+    {
+        type            scalarTransport;
+        libs            (solverFunctionObjects);
+        field           ${field};
+        alphaD          ${num(1 / laminar)};
+        alphaDt         ${num(1 / 0.85)};
+        writeControl    writeTime;
+    }`
+}
+
 export interface CompileOptions {
   /** Extra controlDict function objects (phase 5 passive scalars). */
   extraFunctions?: string
@@ -415,12 +449,14 @@ export function compileCase(model: CaseModel, options: CompileOptions = {}): Com
   const omega = Math.sqrt(k) / (0.09 ** 0.25 * 0.1 * Math.max(model.flow.referenceLength, 1e-6))
   const values = { U: `(${num(U)} 0 0)`, k: num(k), omega: num(omega) }
   const block = blockMeshDict(d, model.mesh.fineness)
+  const scalar = model.physics.scalar
+  const scalarField = scalar ? (scalar.kind === 'heat' ? 'T' : 'dye') : undefined
 
   const files: Record<string, string> = {
     'system/blockMeshDict': block.text,
-    'system/controlDict': controlDict(model, options.extraFunctions ?? ''),
-    'system/fvSchemes': fvSchemes(turbulent),
-    'system/fvSolution': fvSolution(turbulent),
+    'system/controlDict': controlDict(model, (scalar && scalarField ? scalarFunction(scalarField, scalar.kind, model) : '') + (options.extraFunctions ?? '')),
+    'system/fvSchemes': fvSchemes(turbulent, scalarField),
+    'system/fvSolution': fvSolution(turbulent, scalarField),
     'constant/transportProperties': dict('dictionary', 'transportProperties', `
 transportModel  Newtonian;
 
@@ -445,6 +481,7 @@ simulationType  laminar;
   }
   const kinds: FieldKind[] = turbulent ? ['U', 'p', 'k', 'omega', 'nut'] : ['U', 'p']
   for (const kind of kinds) files[`0/${kind}`] = fieldFile(kind, d, values, solids.length > 0)
+  if (scalar && scalarField) files[`0/${scalarField}`] = scalarFile(scalarField, scalar.kind, d, scalar.ambient, scalar.source, solids.length > 0)
   Object.assign(files, options.extraFiles ?? {})
 
   return {

@@ -7,6 +7,7 @@ import { addPart } from '../../../core/caseModel/geometry.js'
 import { compileCase, writeCompiledCase } from '../../../core/compiler/compileCase.js'
 import { buildRunCommands } from '../../../core/run/buildRunCommands.js'
 import { inspectCaseReadiness } from '../../../core/run/validateCase.js'
+import { assertCaseExecutionPolicy } from '../../../core/run/casePolicy.js'
 
 let dir: string
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ofs-compiled-')) })
@@ -34,5 +35,12 @@ describe('compiled cases in the run pipeline', () => {
     writeCompiledCase(dir, compileCase(addPart(createCaseModel('external-aero', 'A'), 'box').model)!)
     fs.rmSync(path.join(dir, 'constant', 'turbulenceProperties'))
     expect(inspectCaseReadiness(dir).missing).toContain('constant/turbulenceProperties')
+  })
+
+  it('passes the case execution policy, heat function included', () => {
+    const model = addPart(createCaseModel('external-aero', 'A'), 'box').model
+    model.physics.scalar = { kind: 'heat', ambient: 20, source: 80 }
+    writeCompiledCase(dir, compileCase(model)!)
+    expect(() => assertCaseExecutionPolicy(dir)).not.toThrow()
   })
 })

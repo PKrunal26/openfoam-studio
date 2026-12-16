@@ -40,7 +40,7 @@ export function assertSafeDictionary(content: string, file = 'dictionary', maxBy
   for (const match of text.matchAll(libs)) {
     const entries = match[1]!.match(/"[^"]*"|[^\s]+/g) ?? []
     for (const entry of entries) {
-      if (!/^(?:lib)?(?:fieldFunctionObjects|utilityFunctionObjects|forces|sampling)(?:\.so)?$/.test(entry.replace(/"/g, ''))) {
+      if (!/^(?:lib)?(?:fieldFunctionObjects|utilityFunctionObjects|solverFunctionObjects|forces|sampling)(?:\.so)?$/.test(entry.replace(/"/g, ''))) {
         throw new Error(`Unreviewed dynamic library in ${file}`)
       }
     }

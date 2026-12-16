@@ -12,7 +12,7 @@ import path from 'path'
 // Standard CFD field set exported for the Results tab. foamToVTK silently
 // skips fields a given case does not have, so over-listing is safe. alpha.water
 // and p_rgh are included so VoF cases (dam break) render their interface.
-export const VTK_EXPORT_FIELDS = '(U p p_rgh alpha.water k epsilon omega nut T)'
+export const VTK_EXPORT_FIELDS = '(U p p_rgh alpha.water k epsilon omega nut T dye)'
 
 const CASE = '/cavity'
 
