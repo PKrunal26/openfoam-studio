@@ -86,6 +86,8 @@ export function esiCommandFor(command: string, args: string[], caseDir: string):
     const named = out.indexOf('-useTimeName')
     if (named >= 0) out.splice(named, 1)
     if (!out.includes('-legacy')) out.push('-legacy')
+    // snappyHexMesh makes polyhedra; the Results viewer draws tets, pyramids, prisms and hexes.
+    if (!out.includes('-poly-decomp')) out.push('-poly-decomp')
   }
   return { command: resolved, args: out }
 }

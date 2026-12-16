@@ -44,7 +44,8 @@ describe('full solver run evidence', () => {
   it.each([
     'sigFpe : Floating point exception trapping - not supported on this platform',
     'sigFpe : Enabling floating point exception trapping (FOAM_SIGFPE).',
-  ])('accepts informational Foundation trapping header %s', header => {
+    'trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).',
+  ])('accepts informational Foundation or ESI trapping header %s', header => {
     expect(evaluateRunEvidence(`${header}\nTime = 1s\nEnd\n`, control).ok).toBe(true)
   })
   it.each([

@@ -27,8 +27,12 @@ export type RunStage = 'all' | 'mesh'
 export function buildRunCommands(caseDir: string, options: { stage?: RunStage } = {}): RunCommand[] {
   const commands: RunCommand[] = [
     { cmd: 'blockMesh', args: ['-case', CASE] },
-    { cmd: 'checkMesh', args: ['-case', CASE] },
   ]
+  // Compiled shape cases (phase 3) cut the parts out of the background box.
+  if (fs.existsSync(path.join(caseDir, 'system', 'snappyHexMeshDict'))) {
+    commands.push({ cmd: 'snappyHexMesh', args: ['-case', CASE, '-overwrite'] })
+  }
+  commands.push({ cmd: 'checkMesh', args: ['-case', CASE] })
   if (options.stage === 'mesh') {
     commands.push({ cmd: 'foamToVTK', args: ['-case', CASE, '-ascii', '-useTimeName'] })
     return commands

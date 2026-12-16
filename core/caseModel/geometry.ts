@@ -61,7 +61,7 @@ export function removePart(model: CaseModel, id: string): CaseModel {
 }
 
 /** v rotated by Euler angles in three.js 'XYZ' order: R = Rx · Ry · Rz. */
-function rotate(v: Vec3, degrees: Vec3): Vec3 {
+export function rotate(v: Vec3, degrees: Vec3): Vec3 {
   const a = (degrees[0] * Math.PI) / 180
   const b = (degrees[1] * Math.PI) / 180
   const c = (degrees[2] * Math.PI) / 180

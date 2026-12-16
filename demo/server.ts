@@ -19,8 +19,9 @@ import { repairHealthChecks, runHealthChecks } from '../core/health.js'
 import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMAGE } from '../core/docker/CommandRunner.js'
 import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postprocess/vtkSeries.js'
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
-import { createNativeEsiExecutor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
+import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
+import { compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
   loadApiKeyIntoEnv,
@@ -468,6 +469,19 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   const meshOnly = stage === 'mesh'
 
   const sourceCase = projectCaseDir(projectId)
+  // Phase 3: shape scenarios are compiled from the Case Model before every run
+  // (ESI case: blockMesh + snappyHexMesh + simpleFoam). The Docker engine runs
+  // Foundation OpenFOAM, so it keeps the case files as they are.
+  const compileNotes: string[] = []
+  if (ENGINE !== 'docker') {
+    let compiled: ReturnType<typeof compileCase>
+    try { compiled = compileCase(readCaseModel(projectId, meta.name)) } catch (error) { throw new HttpError(422, error instanceof Error ? error.message : String(error)) }
+    if (compiled) {
+      writeCompiledCase(sourceCase, compiled)
+      compileNotes.push(`Case compiled from the Case Model: ${compiled.summary.solver}, ${compiled.summary.backgroundCells} background cells, surface refinement level ${compiled.summary.surfaceLevel}.`)
+      compileNotes.push(...compiled.warnings.map(w => `Note: ${w}`))
+    }
+  }
   if (!inputFiles(sourceCase).length) throw new HttpError(409, 'No case inputs found. Open the cavity starter or generate a case first.')
   assertCaseExecutionPolicy(sourceCase)
   // Meshing needs only blockMeshDict and controlDict; a solve needs the whole case.
@@ -532,6 +546,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   }
 
   sseWrite(res, { type: 'run-started', runId })
+  for (const note of compileNotes) { sseWrite(res, { type: 'log', line: note }); writeRunLog(note) }
 
   // Pipeline: blockMesh → checkMesh → [setFields if VoF] → foamToVTK(mesh) → foamRun → foamToVTK(all);
   // the mesh stage stops after the mesh export.
@@ -565,7 +580,10 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   for (const { cmd, args } of commands) {
     // Stop button / closed window: don't start the next pipeline stage.
     if (clientAborted) break
-    const header = `\n> ${cmd} ${args.join(' ')}`
+    // Show what really runs: on the native engine foamRun is the case's own solver.
+    let shown = { command: cmd, args }
+    if (ENGINE === 'native') try { shown = esiCommandFor(cmd, args, caseDir) } catch { /* the run reports it */ }
+    const header = `\n> ${shown.command} ${shown.args.join(' ')}`
     sseWrite(res, { type: 'log', line: header })
     writeRunLog(header)
     const cmdStart = Date.now()
@@ -1260,6 +1278,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     try { model = parseCaseModel(parseObject(await readBody(req))) }
     catch (error) { throw new HttpError(400, error instanceof Error ? error.message : 'Invalid Case Model') }
     writeCaseModel(projectId, model)
+    // Keep Case files in step with the model; an incomplete model (empty tunnel) compiles at run time instead.
+    if (ENGINE !== 'docker' && readMeta(projectId)?.status !== 'running') {
+      try { const compiled = compileCase(model); if (compiled) writeCompiledCase(projectCaseDir(projectId), compiled) } catch { /* reported when the user runs */ }
+    }
     respondJSON(res, 200, { model, issues: validateCaseModel(model) })
     return
   }

@@ -19,10 +19,12 @@ export function inspectCaseReadiness(caseDir: string): CaseReadiness {
   // Foundation names the solver module (`solver incompressibleFluid`); ESI runs a
   // standalone application (`application icoFoam`), used by the native engine.
   const application = /(?:^|\n)\s*application\s+([\w]+)\s*;/.exec(control)?.[1] ?? ''
-  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? (application === 'icoFoam' ? application : '')
+  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? (['icoFoam', 'simpleFoam', 'interFoam'].includes(application) ? application : '')
   const required = ['0/U', 'system/blockMeshDict', 'system/controlDict', 'system/fvSchemes', 'system/fvSolution']
   const errors: string[] = []
   if (solver === 'icoFoam') required.push('0/p', 'constant/transportProperties')
+  else if (solver === 'simpleFoam') required.push('0/p', 'constant/transportProperties', 'constant/turbulenceProperties')
+  else if (solver === 'interFoam') required.push('0/p_rgh', 'constant/transportProperties', 'constant/turbulenceProperties', 'constant/g')
   else if (solver === 'incompressibleFluid') required.push('0/p', 'constant/physicalProperties', 'constant/momentumTransport')
   else if (solver === 'incompressibleVoF') {
     required.push('0/p_rgh', 'constant/phaseProperties', 'constant/g')
