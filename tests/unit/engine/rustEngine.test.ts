@@ -1,0 +1,97 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { describe, expect, it } from 'vitest'
+import { chooseEngine, engineInfo, resolveEngineKind } from '../../../core/engine/engine.js'
+import { createRustExecutor, findRustEngine, rustCommandFor } from '../../../core/engine/rustEngine.js'
+import { starterFor } from '../../../core/caseModel/starters.js'
+
+/** A stand-in engine: a Node script that speaks the JSON-lines protocol. */
+function fakeEngine(body: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ofs-fake-engine-'))
+  const file = path.join(dir, 'foam-engine')
+  fs.writeFileSync(file, `#!/usr/bin/env node\nconst out = o => process.stdout.write(JSON.stringify(o) + '\\n')\nconst args = process.argv.slice(2)\n${body}\n`)
+  fs.chmodSync(file, 0o755)
+  return file
+}
+
+describe('rustCommandFor', () => {
+  it('maps the pipeline commands onto engine commands with the real case folder', () => {
+    expect(rustCommandFor('blockMesh', ['-case', '/cavity'], '/p/case')).toEqual(['mesh', '-case', '/p/case', '--json'])
+    expect(rustCommandFor('checkMesh', ['-case', '/cavity'], '/p/case')).toEqual(['check', '-case', '/p/case', '--json'])
+    expect(rustCommandFor('foamRun', ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
+    expect(rustCommandFor('icoFoam', ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
+    expect(rustCommandFor('foamToVTK', ['-case', '/cavity', '-ascii', '-useTimeName', '-fields', '(U p k)'], '/p/case')).toEqual(['vtk', '-case', '/p/case', '--json', '-fields', 'U,p,k'])
+  })
+
+  it('refuses commands the built-in engine does not have, by name', () => {
+    expect(() => rustCommandFor('snappyHexMesh', [], '/p')).toThrow(/snappyHexMesh is not available in the built-in engine/)
+    expect(() => rustCommandFor('setFields', [], '/p')).toThrow(/setFields/)
+  })
+})
+
+describe('engine selection', () => {
+  it('accepts OFS_ENGINE=rust', () => {
+    expect(resolveEngineKind({ OFS_ENGINE: 'rust' })).toBe('rust')
+  })
+  it('auto prefers the bundled engine over an installed OpenFOAM, then falls back', () => {
+    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true, () => true)).toBe('rust')
+    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true, () => false)).toBe('native')
+    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => false, () => false)).toBe('demo')
+  })
+  it('describes the built-in engine as a real solve that needs nothing installed', () => {
+    const info = engineInfo('rust', '0.1.0')
+    expect(info).toMatchObject({ kind: 'rust', simulated: false })
+    expect(info.label).toContain('0.1.0')
+  })
+  it('gives the built-in engine its own cavity starter', () => {
+    expect(starterFor('teaching-cavity', false, true)).toBe('rust-cavity')
+    expect(starterFor(undefined, false, true)).toBe('rust-cavity')
+  })
+})
+
+describe('findRustEngine', () => {
+  it('honours OFS_RUST_ENGINE, then the bundled demo/engine binary', () => {
+    const bin = fakeEngine('')
+    expect(findRustEngine({ env: { OFS_RUST_ENGINE: bin }, appRoot: '/nowhere' })).toBe(bin)
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ofs-root-'))
+    fs.mkdirSync(path.join(root, 'demo', 'engine'), { recursive: true })
+    const bundled = path.join(root, 'demo', 'engine', process.platform === 'win32' ? 'foam-engine.exe' : 'foam-engine')
+    fs.copyFileSync(bin, bundled)
+    expect(findRustEngine({ env: {}, appRoot: root })).toBe(bundled)
+    expect(findRustEngine({ env: {}, appRoot: '/nowhere' })).toBeNull()
+  })
+})
+
+describe('createRustExecutor', () => {
+  it('streams log lines and returns the exit code', async () => {
+    const bin = fakeEngine(`out({type:'hello'}); out({type:'log', line:'Time = 0.005'}); out({type:'step', iteration:1}); out({type:'log', line:'End'}); out({type:'finished', status:'completed'})`)
+    const lines: string[] = []
+    const events: string[] = []
+    const code = await createRustExecutor({ binary: bin })({ command: 'foamRun', args: ['-case', '/cavity'], caseDir: os.tmpdir(), onLine: l => lines.push(l), onEvent: e => events.push(e.type) })
+    expect(code).toBe(0)
+    expect(lines).toEqual(['Time = 0.005', 'End'])
+    expect(events).toEqual(['hello', 'log', 'step', 'log', 'finished'])
+  })
+
+  it('turns a failure into an OpenFOAM-style fatal error the diagnosis understands', async () => {
+    const bin = fakeEngine(`out({type:'finished', status:'failed', message:'divSchemes: scheme X is not supported'}); process.exit(1)`)
+    const lines: string[] = []
+    const code = await createRustExecutor({ binary: bin })({ command: 'foamRun', args: [], caseDir: os.tmpdir(), onLine: l => lines.push(l) })
+    expect(code).toBe(1)
+    expect(lines.join('\n')).toMatch(/FOAM FATAL ERROR[\s\S]*divSchemes: scheme X is not supported/)
+  })
+
+  it('asks the engine to stop on abort and rejects with the abort reason', async () => {
+    const bin = fakeEngine(`out({type:'started'}); process.stdin.on('data', d => { if (String(d).includes('stop')) { out({type:'log', line:'Stopped on request'}); out({type:'finished', status:'stopped'}); process.exit(0) } }); setInterval(() => {}, 1000)`)
+    const lines: string[] = []
+    const controller = new AbortController()
+    const run = createRustExecutor({ binary: bin })({ command: 'foamRun', args: [], caseDir: os.tmpdir(), signal: controller.signal, onLine: l => lines.push(l), onEvent: e => { if (e.type === 'started') controller.abort(new Error('user stop')) } })
+    await expect(run).rejects.toThrow('user stop')
+    expect(lines).toContain('Stopped on request')
+  })
+
+  it('refuses unsupported commands without starting the engine', async () => {
+    await expect(createRustExecutor({ binary: '/does/not/exist' })({ command: 'setFields', args: [], caseDir: os.tmpdir(), onLine: () => {} })).rejects.toThrow(/setFields is not available/)
+  })
+})

@@ -8,6 +8,16 @@
 
 ---
 
+## Built-in engine swap (no OpenFOAM install) — 2026-12-18
+
+- `done` · Run path calls the bundled `foam-engine` binary (`OFS_ENGINE=rust`; `auto` prefers it)
+- `done` · Preview P7 arm64 DMG built; packaged server ran the teaching cavity end to end with no OpenFOAM on PATH
+- `pending` · Bundle the engine in CI release builds (workflows cannot reach the private solver repo yet)
+- `pending` · Windows build of the engine + installer
+- `pending` · Universal (x86_64) Mac binary; signing/notarization covers the engine too
+- `pending` · Cases the engine cannot run yet: turbulence (kOmegaSST), snappyHexMesh (wind tunnel), setFields + VOF (dam break), schemes beyond the rust-cavity set, curved blockMesh edges
+- `pending` · Native project format (small project file + app-managed results)
+
 ## Native ESI app, phase by phase — 2026-12-16
 
 Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.claude/worktrees/native-esi`).

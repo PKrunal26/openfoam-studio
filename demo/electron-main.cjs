@@ -14,7 +14,8 @@ const SERVER_TOKEN = randomBytes(32).toString('hex')
 // extraMetadata. They get their own data folder and port so they never open or
 // adopt the projects and backend of an installed OpenFOAM Studio.
 const PREVIEW = typeof PACKAGE.ofsPreview === 'string' ? PACKAGE.ofsPreview : null
-const PORT = PREVIEW ? 3466 : 3456
+// OFS_APP_PORT lets a packaged smoke test run beside an installed build without adopting its backend.
+const PORT = Number(process.env.OFS_APP_PORT) || (PREVIEW ? 3466 : 3456)
 if (PREVIEW && !process.env.OFS_CONFIG_DIR) {
   app.setName('OpenFOAM Studio Preview')
   app.setPath('userData', path.join(app.getPath('appData'), 'OpenFOAM Studio Preview'))

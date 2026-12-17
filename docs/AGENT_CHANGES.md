@@ -1166,3 +1166,21 @@ Use one entry per work session.
   Windows machine here). Both installers are unsigned.
 - New `docs/releases/2026-12-17-preview-p6.md` lists files, hashes, tests and blockers;
   `docs/TODO.md` gains the Windows-test and signing items.
+
+## 2026-12-18 — Run path swapped to the bundled built-in engine
+
+- Goal: the user installs only the app; no OpenFOAM, Docker or other install.
+- `core/engine/rustEngine.ts` (new): finds the bundled `demo/engine/foam-engine` (or
+  `OFS_RUST_ENGINE`), maps blockMesh/checkMesh/foamRun/icoFoam/simpleFoam/foamToVTK to its
+  commands, reads its JSON-lines progress, and stops a run by sending `stop` (kill after a grace).
+- `core/engine/engine.ts`: new `rust` engine kind; `auto` picks rust > native > demo.
+- `demo/server.ts`: rust engine wired into run, validation, health and run records.
+- New `rust-cavity` starter (cavity with schemes the engine supports); `starterFor` takes it.
+- `demo/electron-main.cjs`: `OFS_APP_PORT` overrides the port (testing beside an installed preview).
+- `scripts/build-engine.sh` builds the binary from the private solver repo into `demo/engine/`
+  (git-ignored; the binary and solver sources are never committed here).
+- Files: above plus `tests/unit/engine/rustEngine.test.ts`, `.gitignore`, `CLAUDE.md`, `docs/TODO.md`
+- Verification: 11 new tests seen failing first; unit suite 510/510; typecheck clean.
+  Preview P7 arm64 DMG built; its packaged server, started with PATH=/usr/bin:/bin and no
+  OpenFOAM app, ran the teaching cavity: mesh, checkMesh, solve, VTK all exit 0, 303 VTK files,
+  no OpenFOAM process. Cavity results matched OpenFOAM v2606 icoFoam to 0.0 on all 400 cells.

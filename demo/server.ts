@@ -20,6 +20,7 @@ import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMA
 import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postprocess/vtkSeries.js'
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
+import { createRustExecutor, findRustEngine, rustCommandFor, rustEngineVersion } from '../core/engine/rustEngine.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { caseDiffersFromCompiled, caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
@@ -63,8 +64,13 @@ const PROJECTS_DIR = process.env['OFS_CONFIG_DIR']
   ? path.join(process.env['OFS_CONFIG_DIR'], 'projects')
   : path.join(__dirname, 'projects')
 // ESI and Foundation dictionaries differ (icoFoam + transportProperties vs foamRun +
-// physicalProperties), so the native engine starts from its own cavity.
-const FIXTURE_DIR = path.join(PROJECT_ROOT, 'demo', 'starters', process.env['OFS_ENGINE']?.trim() === 'native' || (process.env['OFS_ENGINE']?.trim() === 'auto' && findOpenFoamApp()) ? 'esi-cavity' : 'cavity')
+// physicalProperties), so the native engine starts from its own cavity; the built-in
+// (Rust) engine from the same cavity with the tutorial's convection scheme.
+const RUST_ENGINE = findRustEngine({ appRoot: PROJECT_ROOT })
+const REQUESTED_ENGINE = process.env['OFS_ENGINE']?.trim()
+const FIXTURE_DIR = path.join(PROJECT_ROOT, 'demo', 'starters',
+  REQUESTED_ENGINE === 'rust' || (REQUESTED_ENGINE === 'auto' && RUST_ENGINE) ? 'rust-cavity'
+  : REQUESTED_ENGINE === 'native' || (REQUESTED_ENGINE === 'auto' && findOpenFoamApp()) ? 'esi-cavity' : 'cavity')
 const RENDERER_DIST = path.join(PROJECT_ROOT, 'renderer', 'dist')
 const VITE_DEV_URL = process.env['OFS_VITE_URL'] ?? 'http://localhost:5173'
 const USE_VITE_DEV = process.env['OFS_DEV'] === '1'
@@ -161,14 +167,18 @@ const docker = new Docker(
 // Which engine executes OpenFOAM commands (OFS_ENGINE=demo|docker|native|auto; demo by
 // default on the native/esi preview line, auto in preview builds: native when an
 // OpenFOAM.app is installed). Every run and export goes through `execute`.
-const NATIVE_APP = findOpenFoamApp()
-const ENGINE = chooseEngine(process.env, () => NATIVE_APP !== null)
+// The built-in engine (rust) needs no OpenFOAM at all, so auto never looks for one when it ships.
+const NATIVE_APP = REQUESTED_ENGINE === 'rust' || (REQUESTED_ENGINE === 'auto' && RUST_ENGINE) ? null : findOpenFoamApp()
+const ENGINE = chooseEngine(process.env, () => NATIVE_APP !== null, () => RUST_ENGINE !== null)
 if (ENGINE === 'native' && !NATIVE_APP) throw new Error('OFS_ENGINE=native but no OpenFOAM-vNNNN.app was found in /Applications or ~/Applications (set OFS_OPENFOAM_APP)')
+if (ENGINE === 'rust' && !RUST_ENGINE) throw new Error('OFS_ENGINE=rust but the built-in engine is missing: build it with scripts/build-engine.sh (demo/engine/foam-engine) or set OFS_RUST_ENGINE')
+const RUST_VERSION = ENGINE === 'rust' ? rustEngineVersion(RUST_ENGINE!) : undefined
 const demoExecutor = createDemoExecutor({ referenceDir: path.join(PROJECT_ROOT, 'demo', 'starters', 'solved-cavity') })
 const execute: CommandExecutor = ENGINE === 'demo' ? demoExecutor
   : ENGINE === 'native' ? createNativeEsiExecutor({ launcher: NATIVE_APP!.launcher })
+  : ENGINE === 'rust' ? createRustExecutor({ binary: RUST_ENGINE!, threads: Number(process.env['OFS_ENGINE_THREADS'] ?? 1) || 1 })
   : (options) => runDockerCommand(docker, options)
-const ENGINE_INFO = engineInfo(ENGINE, NATIVE_APP?.version)
+const ENGINE_INFO = engineInfo(ENGINE, ENGINE === 'rust' ? RUST_VERSION : NATIVE_APP?.version)
 console.log(`[server] Engine: ${ENGINE_INFO.label}`)
 
 // Load persisted ANTHROPIC_API_KEY (from user-facing settings) into process.env
@@ -507,8 +517,9 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
   copyCase(sourceCase, caseDir, true)
   const inputRevision = caseRevision(caseDir)
   atomicWrite(path.join(PROJECTS_DIR, projectId, 'runs', runId, 'inputs.json'), JSON.stringify(Object.fromEntries(inputFiles(caseDir).map(file => [file.relPath, fs.readFileSync(file.path, 'utf8')])), null, 2))
-  // The assistant writes Foundation cases; the native engine runs ESI. Translate the run's copy only.
-  if (ENGINE === 'native') {
+  // The assistant writes Foundation cases; the native and built-in engines read ESI-style
+  // dictionaries (application, transportProperties). Translate the run's copy only.
+  if (ENGINE === 'native' || ENGINE === 'rust') {
     try {
       const translation = translateFoundationCase(caseDir)
       if (translation.translated) compileNotes.push(...translation.notes)
@@ -527,7 +538,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     ...(meshOnly ? { kind: 'mesh' as const } : {}),
     exits: [],
     inputRevision,
-    image: ENGINE === 'demo' ? 'demo-engine' : ENGINE === 'native' ? `openfoam-app ${NATIVE_APP?.version ?? ''}`.trim() : OPENFOAM_IMAGE,
+    image: ENGINE === 'demo' ? 'demo-engine' : ENGINE === 'native' ? `openfoam-app ${NATIVE_APP?.version ?? ''}`.trim() : ENGINE === 'rust' ? `foam-engine ${RUST_VERSION ?? ''}`.trim() : OPENFOAM_IMAGE,
     provider: getActiveProvider(),
     model: getActiveModel(),
   }
@@ -607,6 +618,7 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
     // Show what really runs: on the native engine foamRun is the case's own solver.
     let shown = { command: cmd, args }
     if (ENGINE === 'native') try { shown = esiCommandFor(cmd, args, caseDir) } catch { /* the run reports it */ }
+    if (ENGINE === 'rust') try { shown = { command: 'foam-engine', args: rustCommandFor(cmd, args, caseDir).filter(a => a !== '--json') } } catch { /* the run reports it */ }
     const header = `\n> ${shown.command} ${shown.args.join(' ')}`
     sseWrite(res, { type: 'log', line: header })
     writeRunLog(header)
@@ -923,7 +935,7 @@ async function validateGeneratedCase(
       signal,
       steps: 5,
       // Validate on the engine that will run the case: on native, ESI after translation.
-      ...(ENGINE === 'native' ? { execute, prepare: (dir: string) => { translateFoundationCase(dir) } } : {}),
+      ...(ENGINE === 'native' || ENGINE === 'rust' ? { execute, prepare: (dir: string) => { translateFoundationCase(dir) } } : {}),
       onCommand: (command, phase, ok) => {
         const id = `validate_${command}`
         if (phase === 'start') {
@@ -1073,6 +1085,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // The demo engine needs neither Docker nor an AI provider: the AI is optional.
     if (ENGINE === 'demo') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: 'Demo engine (preview build, no Docker needed)', pass: true, fix: '', canAutoFix: false }] })
     else if (ENGINE === 'native') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: `${ENGINE_INFO.label} (${NATIVE_APP!.appPath})`, pass: true, fix: '', canAutoFix: false }] })
+    else if (ENGINE === 'rust') respondJSON(res, 200, { ok: true, checks: [{ name: 'engine', label: `${ENGINE_INFO.label} (bundled, no OpenFOAM needed)`, pass: true, fix: '', canAutoFix: false }] })
     else respondJSON(res, 200, await runHealthChecks(docker))
     return
   }
@@ -1221,7 +1234,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const meta: ProjectMeta = { id, name, prompt, status: starter ? 'unvalidated' : 'idle', createdAt: new Date().toISOString(), messages: [], retryCount: 0 }
     try {
       if (starter) {
-        copyCase(scenario !== undefined ? path.join(PROJECT_ROOT, 'demo', 'starters', starterFor(scenario as ScenarioId, ENGINE === 'native')) : FIXTURE_DIR, caseDir, true)
+        copyCase(scenario !== undefined ? path.join(PROJECT_ROOT, 'demo', 'starters', starterFor(scenario as ScenarioId, ENGINE === 'native', ENGINE === 'rust')) : FIXTURE_DIR, caseDir, true)
         assertCaseExecutionPolicy(caseDir)
         meta.revision = caseRevision(caseDir)
         meta.validation = { ok: false, checkedAt: new Date().toISOString(), note: scenario === 'dam-break' ? 'Bundled ESI damBreak tutorial inputs (interFoam); not yet run for this project.' : 'Bundled Re=100 laminar cavity inputs; mesh, solver, and benchmark validation have not been run for this project.' }
