@@ -1153,3 +1153,16 @@ Use one entry per work session.
   One more test; unit suite 499/499; typecheck clean.
 - Verified in the installed app: pipe project re-meshed with the assistant's 3-block S-bend
   (1,024 cells, Mesh OK); log says it ran the edited files instead of recompiling.
+
+## 2026-12-17 — Preview P6 installers rebuilt and checked for teaching use
+
+- Rebuilt `OpenFOAM-Studio-Preview-P6-arm64.dmg` and `OpenFOAM-Studio-Preview-P6-Setup-x64.exe`
+  from 370152a (typecheck clean, unit suite 499/499 first).
+- Installed the DMG and ran all four scenarios in the installed app on native ESI v2606:
+  cavity, pipe, wind tunnel with a sphere (snappyHexMesh), dam break; every step exit 0.
+  Screenshots of each result and the full output are in `dist/releases/proof/`.
+- Windows installer unpacked and inspected on this Mac: same server bundle as the Mac app;
+  that server ran a cavity in the demo engine Windows selects. Not run on Windows (no
+  Windows machine here). Both installers are unsigned.
+- New `docs/releases/2026-12-17-preview-p6.md` lists files, hashes, tests and blockers;
+  `docs/TODO.md` gains the Windows-test and signing items.

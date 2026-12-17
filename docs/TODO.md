@@ -43,6 +43,9 @@ Plan: `docs/plans/2026-12-16-native-esi.md`. Branch `native/esi` (worktree `.cla
 - `pending` · Translate more Foundation modules for native (incompressibleVoF → interFoam, fluid → rhoSimpleFoam/buoyant)
 - `pending` · Results viewer zooms slowly on small features (a 1 m dune in a 90 m domain needed ~100 wheel ticks)
 - `pending` · P4 native ESI engine on Windows (unproven; needs an OpenFOAM for Windows install to test)
+- `done` · 2026-12-17 Preview P6 installers rebuilt from 370152a; Mac DMG installed and all four scenarios solved natively (`docs/releases/2026-12-17-preview-p6.md`)
+- `blocked` · Windows installer run on a real Windows 10/11 x64 PC (no Windows machine or VM here)
+- `pending` · Sign and notarize the Mac app; Authenticode-sign the Windows installer (unsigned builds warn on first open)
 - `pending` · New shape projects show cavity setup pages until the first shape is saved
 
 ## UI fixes and public-alpha distribution — 2026-12-08
