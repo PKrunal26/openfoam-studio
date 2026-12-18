@@ -19,7 +19,7 @@ docs/openfoam-v13/      Optional scraped OpenFOAM 13 user guide (run `npm run sc
 ## Stack
 Electron shell + Vite + React + TypeScript renderer
 Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitives.tsx) + IBM Plex + lucide-react
-Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view, three.js for the Shape builder
+Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view, three.js for the Shapes view
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
 OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker | native (ESI via installed OpenFOAM-vNNNN.app, core/engine/nativeEsi.ts; starter demo/starters/esi-cavity) | rust (built-in engine demo/engine/foam-engine, gitignored, built from the PRIVATE solver repo by scripts/build-engine.sh, JSON-lines adapter core/engine/rustEngine.ts; starter rust-cavity; blockMesh, setFields, icoFoam, simpleFoam laminar/kOmegaSST, laminar pimpleFoam/interFoam) | auto (rust if bundled, else native if app found, else demo; preview builds). Case Model → OpenFOAM case: core/compiler/compileCase.ts (wind tunnel/pipe → snappyHexMesh + simpleFoam; skipped once AI/editor edits the compiled files, projects/<id>/compiled.json); dam break uses demo/starters/esi-dambreak. Plan docs/plans/2026-12-16-native-esi.md

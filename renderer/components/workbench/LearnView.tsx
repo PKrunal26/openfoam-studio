@@ -12,7 +12,7 @@ const LESSON_KEY = 'ofs.lesson'
 const savedLesson = () => { try { return globalThis.localStorage?.getItem(LESSON_KEY) ?? null } catch { return null } }
 const saveLesson = (id: string | null) => { try { if (id) localStorage.setItem(LESSON_KEY, id); else localStorage.removeItem(LESSON_KEY) } catch { /* private mode */ } }
 
-const SCREEN_LABEL: Record<LessonScreen, string> = { model: 'Case Model', shapes: 'Shape builder', geometry: 'Mesh and patches', files: 'Case files', run: 'Latest run' }
+const SCREEN_LABEL: Record<LessonScreen, string> = { model: 'Quick setup', shapes: 'Shapes', geometry: 'Mesh', files: 'Case files', run: 'Latest run' }
 
 /** Guided lessons: each starts a project from a scenario and walks through the workbench. */
 export function LearnView() {

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Box, Braces, FileCode, Play, Shapes, Square } from 'lucide-react'
+import { BookOpen, Box, FileCode, Play, Shapes, SlidersHorizontal, Square } from 'lucide-react'
 import { SECTION_LABELS } from '@/lib/foam/deriveSetup'
 import { retryCaseTexts, type SetupState } from '@/hooks/useSetup'
 import * as api from '@/lib/api'
 import { useEditorStore, isDirty } from '@/store/useEditorStore'
 import { useRunsStore } from '@/store/useRunsStore'
+import { useCaseModelStore } from '@/store/useCaseModelStore'
+import { usesShapeBuilder } from '@/lib/newProject'
 import { runLabel, useWorkbenchStore, type Selection } from '@/store/useWorkbenchStore'
 import { Button, ChangedMark, Notice, Tag, formatDuration } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -16,11 +18,14 @@ export interface RunAction {
   reason?: string
 }
 
-function Group({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
+function Group({ label, step, action, children }: { label: string; step?: number; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="pb-3">
       <div className="flex h-9 items-end justify-between px-4 pb-1.5">
-        <h2 className="t-eyebrow">{label}</h2>
+        <h2 className="t-eyebrow flex items-center gap-2">
+          {step !== undefined && <span className="inline-flex h-4 min-w-4 items-center justify-center bg-wash-2 px-1 font-mono text-[10.5px] text-ink-2" aria-hidden>{step}</span>}
+          {label}
+        </h2>
         {action}
       </div>
       {children}
@@ -68,6 +73,11 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
   const liveRunId = useRunsStore((s) => s.currentRunId)
   const liveStatus = useRunsStore((s) => s.status)
   const selectedItem = selection.kind === 'setup' ? selection.itemId : null
+  // Wind-tunnel and pipe cases are built from parts and the Quick setup form;
+  // box cases (cavity, dam break, assistant-written) come from their files alone.
+  const shapeCase = useCaseModelStore((s) => usesShapeBuilder(s.model))
+  // Mesh settings (blockMeshDict) live with the mesh they make, not under Setup.
+  const meshItems = setup.sections.filter((section) => section.node === 'mesh').flatMap((section) => section.items)
 
   // Mark items by their own fields; a file edit outside the forms shows on Case files.
   const itemChanged = (fieldIds: string[]) => fieldIds.some((id) => setup.changed.has(id))
@@ -85,25 +95,33 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
   return (
     <nav className="flex h-full w-[256px] shrink-0 flex-col border-r bg-paper" aria-label="Case">
       <div className="min-h-0 flex-1 overflow-y-auto pt-2">
-        <Group label="Simulation">
-          <Row icon={<Braces size={15} strokeWidth={1.75} />} label="Case Model" title="The whole simulation as one description" selected={selection.kind === 'model'} onClick={() => select({ kind: 'model' })} />
+        {shapeCase && (
+          <div className="pb-1 pt-1">
+            <Row icon={<SlidersHorizontal size={15} strokeWidth={1.75} />} label="Quick setup" title="Fluid, speed, physics and mesh in one form; the case files are written from it" selected={selection.kind === 'model'} onClick={() => select({ kind: 'model' })} />
+          </div>
+        )}
+
+        <Group label="Geometry" step={1}>
+          {shapeCase && <Row icon={<Shapes size={15} strokeWidth={1.75} />} label="Shapes" title="Build the body from boxes, cylinders and spheres" selected={selection.kind === 'shapes'} onClick={() => select({ kind: 'shapes' })} />}
+          <Row icon={<Box size={15} strokeWidth={1.75} />} label="Mesh" title="The mesh and its named boundaries (patches)" selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
+          {meshItems.map((item) => (
+            <Row
+              key={item.id} icon={<ItemIcon icon={item.icon} />} label={meshItems.length === 1 ? 'Mesh settings' : item.label} selected={selectedItem === item.id}
+              onClick={() => select({ kind: 'setup', itemId: item.id })} trailing={itemChanged(fieldIdsOf(item.id)) && <ChangedMark />}
+            />
+          ))}
         </Group>
 
-        <Group label="Geometry">
-          <Row icon={<Shapes size={15} strokeWidth={1.75} />} label="Shape builder" title="Build the body from boxes, cylinders and spheres" selected={selection.kind === 'shapes'} onClick={() => select({ kind: 'shapes' })} />
-          <Row icon={<Box size={15} strokeWidth={1.75} />} label="Mesh and patches" selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
-        </Group>
-
-        <Group label="Setup">
+        <Group label="Setup" step={2}>
           {setup.sections.length === 0 && (setup.error && !setup.loading ? (
             <p className="px-4 pb-1 text-[12.5px] leading-snug text-ink-3">
               Could not read the case files: {setup.error}.{' '}
               <button type="button" className="font-medium text-ink underline underline-offset-2" onClick={retryCaseTexts}>Retry</button>
             </p>
           ) : (
-            <p className="px-4 pb-1 text-[12.5px] leading-snug text-ink-3">{setup.loading ? 'Reading case files…' : 'No case yet. The assistant writes the case files here.'}</p>
+            <p className="px-4 pb-1 text-[12.5px] leading-snug text-ink-3">{setup.loading ? 'Reading case files…' : 'No case yet. Describe the simulation to the assistant and its settings appear here.'}</p>
           ))}
-          {setup.sections.map((section) => {
+          {setup.sections.filter((section) => section.node !== 'mesh').map((section) => {
             const single = section.items.length === 1 && section.node !== 'boundaryConditions' && section.node !== 'materials'
             if (single) {
               const item = section.items[0]!
@@ -126,13 +144,9 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
               </div>
             )
           })}
-          <Row
-            icon={<FileCode size={15} strokeWidth={1.75} />} label="Case files" title="Every OpenFOAM dictionary in the case"
-            selected={selection.kind === 'files'} onClick={() => select({ kind: 'files' })} trailing={anyDirty && <ChangedMark title="Unsaved file edits" />}
-          />
         </Group>
 
-        <Group label="Runs" action={runs.length > 0 ? <span className="font-mono text-[11px] text-ink-4">{runs.filter((run) => run.status !== 'reference').length}</span> : undefined}>
+        <Group label="Runs and results" step={3} action={runs.length > 0 ? <span className="font-mono text-[11px] text-ink-4">{runs.filter((run) => run.status !== 'reference').length}</span> : undefined}>
           {runsError && <p className="px-4 text-[12.5px] text-bad">{runsError}</p>}
           {ordered.length === 0 && !liveMissing && <p className="px-4 text-[12.5px] leading-snug text-ink-3">No runs yet.</p>}
           {ordered.map((run) => {
@@ -163,7 +177,11 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
           )}
         </Group>
 
-        <Group label="Learn">
+        <Group label="More">
+          <Row
+            icon={<FileCode size={15} strokeWidth={1.75} />} label="Case files" title="Every OpenFOAM dictionary in the case, as text"
+            selected={selection.kind === 'files'} onClick={() => select({ kind: 'files' })} trailing={anyDirty && <ChangedMark title="Unsaved file edits" />}
+          />
           <Row icon={<BookOpen size={15} strokeWidth={1.75} />} label="Guided lessons" selected={selection.kind === 'learn'} onClick={() => select({ kind: 'learn' })} />
         </Group>
       </div>

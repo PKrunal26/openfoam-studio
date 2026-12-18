@@ -356,7 +356,7 @@ export function GeometryWorkspace({ setup, reloadKey }: { setup: SetupState; rel
 
   return (
     <>
-      <Frame eyebrow="Geometry" title="Mesh and patches" footer={mesh ? mesh.files[0] : undefined}>
+      <Frame eyebrow="Geometry" title="Mesh" footer={mesh ? mesh.files[0] : undefined}>
         {mesh?.summary && (
           <div className="mb-6">
             {mesh.summary.map((entry) => <Readout key={entry.label} label={entry.label} value={entry.value} />)}

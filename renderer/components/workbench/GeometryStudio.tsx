@@ -111,7 +111,7 @@ export function GeometryStudio() {
 
   return (
     <>
-      <Frame eyebrow="Geometry" title="Shape builder" footer={saveText}>
+      <Frame eyebrow="Geometry" title="Shapes" footer={saveText}>
         <Block label="Add a shape">
           <div className="grid grid-cols-3 gap-1.5">
             <Button size="sm" onClick={() => add('box')}><Box size={14} /> Box</Button>

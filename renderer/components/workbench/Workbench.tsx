@@ -8,6 +8,8 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { useEditorStore, isDirty } from '@/store/useEditorStore'
 import { useChatStore } from '@/store/useChatStore'
 import { useRunsStore } from '@/store/useRunsStore'
+import { useCaseModelStore } from '@/store/useCaseModelStore'
+import { usesShapeBuilder } from '@/lib/newProject'
 import { latestSolvedRun, runLabel, useWorkbenchStore, type Selection } from '@/store/useWorkbenchStore'
 import { AIPanel } from '@/components/ai/AIPanel'
 import { Button, EmptyState, Loading } from '@/components/ui/primitives'
@@ -82,6 +84,10 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
   useSetupLoader()
   const setup = useSetup()
   const projectId = project?.id ?? null
+  const caseModel = useCaseModelStore((s) => (s.projectId === projectId ? s.model : null))
+  const caseModelSettled = useCaseModelStore((s) => s.projectId === projectId && s.state !== 'loading')
+  // The sidebar shows Quick setup and Shapes only for cases built from parts.
+  useEffect(() => { if (projectId) void useCaseModelStore.getState().load(projectId) }, [projectId])
 
   // Narrow windows start with the assistant closed so the main area keeps room.
   useEffect(() => { if (window.innerWidth < 1180) setAssistantOpen(false) }, [setAssistantOpen])
@@ -102,14 +108,15 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
 
   // First view of a project: its latest results, else the first setup item.
   useEffect(() => {
-    if (!projectId || defaultedFor.current === projectId || !runsLoaded || setup.loading) return
+    if (!projectId || defaultedFor.current === projectId || !runsLoaded || setup.loading || !caseModelSettled) return
     if (useWorkbenchStore.getState().selection.kind !== 'overview') { defaultedFor.current = projectId; return }
     defaultedFor.current = projectId
     const latest = latestSolvedRun(runs)
     const firstItem = setup.sections[0]?.items[0]
     if (latest) select({ kind: 'run', runId: latest.id, view: 'fields' })
+    else if (usesShapeBuilder(caseModel)) select({ kind: 'model' })
     else if (firstItem) select({ kind: 'setup', itemId: firstItem.id })
-  }, [projectId, runsLoaded, runs, setup.loading, setup.sections, select])
+  }, [projectId, runsLoaded, runs, setup.loading, setup.sections, select, caseModel, caseModelSettled])
 
   // Follow a run this window started: open its log, then its fields when it succeeds.
   useEffect(() => {

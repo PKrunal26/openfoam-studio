@@ -97,7 +97,7 @@ export function CaseModelView() {
   if (!model) {
     return state === 'error'
       ? <main className="min-w-0 flex-1 p-8"><Notice tone="error">{error}</Notice></main>
-      : <main className="min-w-0 flex-1"><Loading label="Loading the Case Model" /></main>
+      : <main className="min-w-0 flex-1"><Loading label="Loading the setup" /></main>
   }
 
   const update = (patch: Patch) => { const next = structuredClone(model); patch(next); set(next) }
@@ -109,7 +109,7 @@ export function CaseModelView() {
 
   return (
     <>
-      <Frame eyebrow={scenarioById(model.scenario)?.title ?? 'Simulation'} title="Case Model" footer={footer}>
+      <Frame eyebrow={scenarioById(model.scenario)?.title ?? 'Simulation'} title="Quick setup" footer={footer}>
         <Block label="Flow regime">
           <Readout label="Reynolds number" value={Number.isFinite(re) ? Math.round(re).toLocaleString() : '—'} />
           <Readout label="Regime" value={regime(re)} />
