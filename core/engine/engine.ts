@@ -55,7 +55,7 @@ export function chooseEngine(env: Record<string, string | undefined>, hasNativeA
 
 export function engineInfo(kind: EngineKind, version?: string): EngineInfo {
   if (kind === 'demo') return { kind, label: 'Demo engine', detail: 'Replays a recorded run. No OpenFOAM is executed.', simulated: true }
-  if (kind === 'rust') return { kind, label: `Built-in engine ${version ?? ''}`.trim(), detail: 'Solves inside the app with the OpenFOAM Studio solver (icoFoam, laminar simpleFoam). Nothing else to install.', simulated: false }
+  if (kind === 'rust') return { kind, label: `Built-in engine ${version ?? ''}`.trim(), detail: 'Solves inside the app with the OpenFOAM Studio solver (icoFoam, simpleFoam laminar or kOmegaSST, laminar pimpleFoam and interFoam). Nothing else to install.', simulated: false }
   if (kind === 'native') return { kind, label: `ESI OpenFOAM ${version ?? ''}`.trim(), detail: 'Runs ESI OpenFOAM natively from OpenFOAM.app on this Mac.', simulated: false }
   return { kind, label: 'Docker · OpenFOAM 13', detail: 'Runs Foundation OpenFOAM 13 in a Docker container.', simulated: false }
 }

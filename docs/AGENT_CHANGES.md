@@ -1184,3 +1184,16 @@ Use one entry per work session.
   Preview P7 arm64 DMG built; its packaged server, started with PATH=/usr/bin:/bin and no
   OpenFOAM app, ran the teaching cavity: mesh, checkMesh, solve, VTK all exit 0, 303 VTK files,
   no OpenFOAM process. Cavity results matched OpenFOAM v2606 icoFoam to 0.0 on all 400 cells.
+
+## 2026-12-18 — Built-in engine runs the dam break, pimpleFoam and kOmegaSST cases
+
+- Built-in engine (built from the private solver repo): now runs icoFoam, simpleFoam (laminar
+  or RAS kOmegaSST), pimpleFoam and interFoam cases, and has a `setfields` command.
+- `core/engine/rustEngine.ts`: `setFields` → `setfields`; `pimpleFoam`/`interFoam` → `run`;
+  refusal message lists what the engine runs. `core/engine/engine.ts`: engine detail text.
+- Files: above plus `tests/unit/engine/rustEngine.test.ts`, `CLAUDE.md`, `docs/TODO.md`
+- Verification: engine tests 14/14 (5 new, seen failing first); app tests seen failing first,
+  unit suite 510/510; typecheck clean. Server with OFS_ENGINE=rust and no OpenFOAM on PATH,
+  driven in the browser: Dam break scenario ran blockMesh, checkMesh, setFields, solve (1 s,
+  2.0 s wall), VTK, all exit 0, alpha.water shown at 21 times; teaching cavity ran to 10 s.
+  Not covered: Stop button in the UI (unit + engine tests only); the Electron window itself.

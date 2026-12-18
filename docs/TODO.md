@@ -15,7 +15,10 @@
 - `pending` · Bundle the engine in CI release builds (workflows cannot reach the private solver repo yet)
 - `pending` · Windows build of the engine + installer
 - `pending` · Universal (x86_64) Mac binary; signing/notarization covers the engine too
-- `pending` · Cases the engine cannot run yet: turbulence (kOmegaSST), snappyHexMesh (wind tunnel), setFields + VOF (dam break), schemes beyond the rust-cavity set, curved blockMesh edges
+- `done` · Engine runs setFields + interFoam (dam break), laminar pimpleFoam, simpleFoam kOmegaSST
+- `pending` · Foundation `incompressibleVoF` cases (AI-written dam breaks) need a Foundation→ESI translation like incompressibleFluid has
+- `pending` · Cases the engine cannot run yet: snappyHexMesh (wind tunnel), transient RAS, schemes beyond what the solvers parse, curved blockMesh edges
+- `pending` · Click through the Electron window itself (browser pane run done 2026-12-18) incl. Stop
 - `pending` · Native project format (small project file + app-managed results)
 
 ## Native ESI app, phase by phase — 2026-12-16

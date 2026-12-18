@@ -8,8 +8,8 @@
  * reader, run evidence and diagnosis keep working. A line `stop` on stdin ends a run after
  * the current step, writing the fields reached.
  *
- * The run pipeline is written in OpenFOAM command names (blockMesh, checkMesh, foamRun,
- * foamToVTK); rustCommandFor maps them onto engine commands and refuses the rest by name.
+ * The run pipeline is written in OpenFOAM command names (blockMesh, checkMesh, setFields,
+ * foamRun, foamToVTK); rustCommandFor maps them onto engine commands and refuses the rest by name.
  */
 import { spawn, spawnSync } from 'child_process'
 import fs from 'fs'
@@ -28,20 +28,21 @@ export function findRustEngine(options: { env?: Record<string, string | undefine
   return fs.existsSync(bundled) ? bundled : null
 }
 
-const RUN_COMMANDS = new Set(['foamRun', 'icoFoam', 'simpleFoam'])
+const RUN_COMMANDS = new Set(['foamRun', 'icoFoam', 'simpleFoam', 'pimpleFoam', 'interFoam'])
 
 /** Engine arguments for a pipeline command; throws for commands the engine does not have. */
 export function rustCommandFor(command: string, args: string[], caseDir: string): string[] {
   const base = ['-case', caseDir, '--json']
   if (command === 'blockMesh') return ['mesh', ...base]
   if (command === 'checkMesh') return ['check', ...base]
+  if (command === 'setFields') return ['setfields', ...base]
   if (RUN_COMMANDS.has(command)) return ['run', ...base]
   if (command === 'foamToVTK') {
     const at = args.indexOf('-fields')
     const fields = at >= 0 ? (args[at + 1] ?? '').replace(/[()]/g, ' ').trim().split(/[\s,]+/).filter(Boolean) : []
     return fields.length ? ['vtk', ...base, '-fields', fields.join(',')] : ['vtk', ...base]
   }
-  throw new Error(`${command} is not available in the built-in engine yet. It runs blockMesh meshes with the icoFoam and laminar simpleFoam solvers.`)
+  throw new Error(`${command} is not available in the built-in engine yet. It runs blockMesh meshes with icoFoam, simpleFoam (laminar or kOmegaSST), laminar pimpleFoam and laminar interFoam, plus setFields.`)
 }
 
 /** Engine version via `foam-engine version --json`, or undefined. */

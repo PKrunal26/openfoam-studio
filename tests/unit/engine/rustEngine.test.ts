@@ -20,13 +20,16 @@ describe('rustCommandFor', () => {
     expect(rustCommandFor('blockMesh', ['-case', '/cavity'], '/p/case')).toEqual(['mesh', '-case', '/p/case', '--json'])
     expect(rustCommandFor('checkMesh', ['-case', '/cavity'], '/p/case')).toEqual(['check', '-case', '/p/case', '--json'])
     expect(rustCommandFor('foamRun', ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
-    expect(rustCommandFor('icoFoam', ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
+    for (const solver of ['icoFoam', 'simpleFoam', 'pimpleFoam', 'interFoam']) {
+      expect(rustCommandFor(solver, ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
+    }
+    expect(rustCommandFor('setFields', ['-case', '/damBreak'], '/p/case')).toEqual(['setfields', '-case', '/p/case', '--json'])
     expect(rustCommandFor('foamToVTK', ['-case', '/cavity', '-ascii', '-useTimeName', '-fields', '(U p k)'], '/p/case')).toEqual(['vtk', '-case', '/p/case', '--json', '-fields', 'U,p,k'])
   })
 
   it('refuses commands the built-in engine does not have, by name', () => {
     expect(() => rustCommandFor('snappyHexMesh', [], '/p')).toThrow(/snappyHexMesh is not available in the built-in engine/)
-    expect(() => rustCommandFor('setFields', [], '/p')).toThrow(/setFields/)
+    expect(() => rustCommandFor('rhoPimpleFoam', [], '/p')).toThrow(/rhoPimpleFoam is not available[\s\S]*interFoam/)
   })
 })
 
@@ -43,10 +46,12 @@ describe('engine selection', () => {
     const info = engineInfo('rust', '0.1.0')
     expect(info).toMatchObject({ kind: 'rust', simulated: false })
     expect(info.label).toContain('0.1.0')
+    for (const name of ["pimpleFoam", "interFoam", "kOmegaSST"]) expect(info.detail).toContain(name)
   })
-  it('gives the built-in engine its own cavity starter', () => {
+  it('gives the built-in engine its own cavity starter and the ESI dam break', () => {
     expect(starterFor('teaching-cavity', false, true)).toBe('rust-cavity')
     expect(starterFor(undefined, false, true)).toBe('rust-cavity')
+    expect(starterFor('dam-break', false, true)).toBe('esi-dambreak')
   })
 })
 
@@ -92,6 +97,6 @@ describe('createRustExecutor', () => {
   })
 
   it('refuses unsupported commands without starting the engine', async () => {
-    await expect(createRustExecutor({ binary: '/does/not/exist' })({ command: 'setFields', args: [], caseDir: os.tmpdir(), onLine: () => {} })).rejects.toThrow(/setFields is not available/)
+    await expect(createRustExecutor({ binary: '/does/not/exist' })({ command: 'snappyHexMesh', args: [], caseDir: os.tmpdir(), onLine: () => {} })).rejects.toThrow(/snappyHexMesh is not available/)
   })
 })
