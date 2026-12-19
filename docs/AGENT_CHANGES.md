@@ -1272,3 +1272,9 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
   engine tests pass in the private repo. Through the headless app, old vs new engine: cavity,
   app dam break (with and without probes), laminar and kOmegaSST transient cavities, pitzDaily
   and one case per new solver; results identical where both ran, times within noise.
+
+## 2026-12-19 — Preview P9 Mac and Windows installers (updated engine)
+
+- Built `OpenFOAM-Studio-Preview-P9-arm64.dmg` and `-Setup-x64.exe` from 350d5ba with the
+  updated engine; installed the DMG and ran cavity, dam break and the new-solver cases.
+  Details in `docs/releases/2026-12-19-preview-p9.md`. No code changes.
