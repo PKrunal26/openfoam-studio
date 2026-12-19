@@ -20,7 +20,7 @@ import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMA
 import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postprocess/vtkSeries.js'
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
-import { createRustExecutor, findRustEngine, rustCommandFor, rustEngineVersion } from '../core/engine/rustEngine.js'
+import { createRustExecutor, engineRefusalIn, engineRefusalMessage, findRustEngine, rustCommandFor, rustEngineVersion, rustPreflight, skippedFunctionObjectsNote } from '../core/engine/rustEngine.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { caseDiffersFromCompiled, caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
@@ -51,6 +51,7 @@ import { createResidualReader } from '../core/agent/ResidualParser.js'
 import type { DiagnosisResult, FileFix } from '../core/agent/ErrorRecovery.js'
 import { applyFixes, FileFixSchema } from '../core/agent/applyFix.js'
 import { inspectCaseReadiness, inspectMeshReadiness, validateCaseInIsolation } from '../core/run/validateCase.js'
+import { outputProfile } from '../core/run/outputProfile.js'
 import { validateWrittenFields, type FieldValidation } from '../core/postprocess/fieldValidation.js'
 import { type RunStage, buildRunCommands, VTK_EXPORT_FIELDS } from '../core/run/buildRunCommands.js'
 import { diagnoseCase } from '../core/agent/diagnoseCase.js'
@@ -69,8 +70,8 @@ const PROJECTS_DIR = process.env['OFS_CONFIG_DIR']
 const RUST_ENGINE = findRustEngine({ appRoot: PROJECT_ROOT })
 const REQUESTED_ENGINE = process.env['OFS_ENGINE']?.trim()
 const FIXTURE_DIR = path.join(PROJECT_ROOT, 'demo', 'starters',
-  REQUESTED_ENGINE === 'rust' || (REQUESTED_ENGINE === 'auto' && RUST_ENGINE) ? 'rust-cavity'
-  : REQUESTED_ENGINE === 'native' || (REQUESTED_ENGINE === 'auto' && findOpenFoamApp()) ? 'esi-cavity' : 'cavity')
+  REQUESTED_ENGINE === 'rust' || REQUESTED_ENGINE === 'auto' ? 'rust-cavity'
+  : REQUESTED_ENGINE === 'native' ? 'esi-cavity' : 'cavity')
 const RENDERER_DIST = path.join(PROJECT_ROOT, 'renderer', 'dist')
 const VITE_DEV_URL = process.env['OFS_VITE_URL'] ?? 'http://localhost:5173'
 const USE_VITE_DEV = process.env['OFS_DEV'] === '1'
@@ -164,12 +165,12 @@ const docker = new Docker(
   process.platform === 'win32' ? { socketPath: '//./pipe/docker_engine' } : {}
 )
 
-// Which engine executes OpenFOAM commands (OFS_ENGINE=demo|docker|native|auto; demo by
-// default on the native/esi preview line, auto in preview builds: native when an
-// OpenFOAM.app is installed). Every run and export goes through `execute`.
-// The built-in engine (rust) needs no OpenFOAM at all, so auto never looks for one when it ships.
-const NATIVE_APP = REQUESTED_ENGINE === 'rust' || (REQUESTED_ENGINE === 'auto' && RUST_ENGINE) ? null : findOpenFoamApp()
-const ENGINE = chooseEngine(process.env, () => NATIVE_APP !== null, () => RUST_ENGINE !== null)
+// Which engine executes OpenFOAM commands. The app runs OFS_ENGINE=auto: the built-in engine
+// only, with no fallback to an installed OpenFOAM, Docker or the demo (chooseEngine throws a
+// plain message when the engine is missing). demo|docker|native|rust stay as explicit
+// developer overrides. Every run, export and assistant smoke test goes through `execute`.
+const NATIVE_APP = REQUESTED_ENGINE === 'native' ? findOpenFoamApp() : null
+const ENGINE = chooseEngine(process.env, () => RUST_ENGINE !== null)
 if (ENGINE === 'native' && !NATIVE_APP) throw new Error('OFS_ENGINE=native but no OpenFOAM-vNNNN.app was found in /Applications or ~/Applications (set OFS_OPENFOAM_APP)')
 if (ENGINE === 'rust' && !RUST_ENGINE) throw new Error('OFS_ENGINE=rust but the built-in engine is missing: build it with scripts/build-engine.sh (demo/engine/foam-engine) or set OFS_RUST_ENGINE')
 const RUST_VERSION = ENGINE === 'rust' ? rustEngineVersion(RUST_ENGINE!) : undefined
@@ -425,7 +426,9 @@ async function handleGenerate(projectId: string, req: http.IncomingMessage, res:
         ? await runCodexAgent({ caseDir, prompt: contextualPrompt, history, onEvent, signal, readOnly })
         : getActiveProvider() === 'claude-cli'
         ? await runClaudeAgent({ caseDir, prompt: contextualPrompt, history, onEvent, signal, readOnly })
-        : await runAgentLoop({ caseDir, prompt: contextualPrompt, history, docker, onEvent, signal, readOnly })
+        : await runAgentLoop({ caseDir, prompt: contextualPrompt, history, docker, onEvent, signal, readOnly,
+          // The assistant's mesh and smoke-test commands run on the app's engine, never Docker beside it.
+          ...(ENGINE === 'rust' || ENGINE === 'native' ? { execute, prepareCase: (dir: string) => { translateFoundationCase(dir) } } : {}) })
       // An agent that stopped on its own clock is a failure, not "no changes needed".
       if (result.finishReason === 'aborted' && !signal.aborted) throw new Error('The assistant stopped before finishing, so nothing was changed. Try again, or a faster model in AI settings.')
       summary = result.finishSummary || result.finalText || ''
@@ -525,7 +528,17 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
       if (translation.translated) compileNotes.push(...translation.notes)
     } catch (error) {
       fs.rmSync(path.join(PROJECTS_DIR, projectId, 'runs', runId), { recursive: true, force: true })
-      throw new HttpError(422, error instanceof Error ? error.message : String(error))
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new HttpError(422, ENGINE === 'rust' ? engineRefusalMessage(reason) : reason)
+    }
+  }
+  // The built-in engine says up front when it cannot run a step or the case's solver; nothing
+  // else runs the case instead. A mesh-only run needs no solver, so only its steps are checked.
+  if (ENGINE === 'rust') {
+    const check = rustPreflight(RUST_ENGINE!, caseDir, buildRunCommands(caseDir, { stage }).map(command => command.cmd), { solver: !meshOnly })
+    if (!check.ok) {
+      fs.rmSync(path.join(PROJECTS_DIR, projectId, 'runs', runId), { recursive: true, force: true })
+      throw new HttpError(422, engineRefusalMessage(check.reason))
     }
   }
   sseHeaders(res)
@@ -653,6 +666,13 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
       writeRunLog(exitLine)
       sseWrite(res, { type: 'exit', cmd, code: exitCode })
       exitsCollected.push({ cmd, code: exitCode })
+      // The engine skips function objects and names them; tell the user what did not run.
+      const skippedNote = ENGINE === 'rust' && cmd === 'foamRun' ? skippedFunctionObjectsNote(commandLines) : null
+      if (skippedNote && !exportWarnings.includes(skippedNote)) {
+        exportWarnings.push(skippedNote)
+        sseWrite(res, { type: 'log', line: `Note: ${skippedNote}` })
+        writeRunLog(`Note: ${skippedNote}`)
+      }
       appendJsonl(projectCommandsJsonl(projectId), {
         runId,
         ts: new Date(cmdStart).toISOString(),
@@ -708,8 +728,12 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
         }
         const currentMeta = readMeta(projectId)!
         writeMeta(projectId, { ...currentMeta, status: 'error' })
-        runErrorMessage = `${cmd} failed (exit ${exitCode})`
+        // The built-in engine refusing a feature part-way (e.g. RAS with interFoam) is not a
+        // numerical failure: say so plainly and skip the diagnose-and-retry loop.
+        const refusal = ENGINE === 'rust' ? engineRefusalIn(commandLines) : null
+        runErrorMessage = refusal ? engineRefusalMessage(refusal, 'during') : `${cmd} failed (exit ${exitCode})`
         sseWrite(res, { type: 'error', message: runErrorMessage })
+        if (refusal) { writeRunLog(`\n[${runErrorMessage}]`); break }
 
         if (cmd === 'foamRun') {
           if ((currentMeta.retryCount ?? 0) >= 3) {
@@ -736,8 +760,10 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
         break
       }
       if (cmd === 'foamRun') {
-        runEvidence = evaluateRunEvidence(logBuffer.join('\n'), fs.readFileSync(path.join(caseDir, 'system', 'controlDict'), 'utf8'))
-        fieldCheck = validateWrittenFields(caseDir, { startTime: runEvidence.startTime ?? 0 })
+        const controlText = fs.readFileSync(path.join(caseDir, 'system', 'controlDict'), 'utf8')
+        const profile = outputProfile(controlText)
+        runEvidence = evaluateRunEvidence(logBuffer.join('\n'), controlText, { oneShot: profile.oneShot })
+        fieldCheck = validateWrittenFields(caseDir, { startTime: runEvidence.startTime ?? 0, atStart: profile.oneShot, ...(profile.requiredFields ? { requiredFields: profile.requiredFields } : {}) })
         const issues = [...runEvidence.issues, ...fieldCheck.issues]
         if (!/Solving for\s+\w+/.test(logBuffer.join('\n'))) issues.push('No field solution was recorded')
         const diverged = !runEvidence.ok || !fieldCheck.ok || issues.length ? { field: issues.join('; '), time: String(fieldCheck.time ?? 'unknown') } : null

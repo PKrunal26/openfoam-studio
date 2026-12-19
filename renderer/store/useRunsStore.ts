@@ -35,6 +35,8 @@ interface RunsState {
   diagnosis: DiagnosisResult | null
   unknownErrorTail: string | null
   errorMessage: string | null
+  /** Warnings the backend sent with the end of the live run (e.g. skipped function objects). */
+  warnings: string[]
   applying: boolean
   abort: (() => void) | null
   currentRunId: string | null
@@ -66,6 +68,7 @@ const initial = {
   diagnosis: null as DiagnosisResult | null,
   unknownErrorTail: null as string | null,
   errorMessage: null as string | null,
+  warnings: [] as string[],
   applying: false,
   abort: null as (() => void) | null,
   currentRunId: null as string | null,
@@ -118,8 +121,9 @@ function reduceRunEvent(state: typeof initial, e: RunEvent): Partial<typeof init
   if (e.type === 'exhausted') return { status: 'exhausted' }
   if (e.type === 'unknown-error') return { unknownErrorTail: e.log, status: 'failed' }
   if (e.type === 'done') {
-    if (e.status === 'aborted' || e.status === 'failed' || e.status === 'exhausted') return { status: e.status }
-    return state.status === 'running' ? { status: 'success' } : {}
+    const warnings = e.warnings?.length ? { warnings: e.warnings } : {}
+    if (e.status === 'aborted' || e.status === 'failed' || e.status === 'exhausted') return { status: e.status, ...warnings }
+    return state.status === 'running' ? { status: 'success', ...warnings } : warnings
   }
   return {}
 }

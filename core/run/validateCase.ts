@@ -20,11 +20,14 @@ export function inspectCaseReadiness(caseDir: string): CaseReadiness {
   // Foundation names the solver module (`solver incompressibleFluid`); ESI runs a
   // standalone application (`application icoFoam`), used by the native engine.
   const application = /(?:^|\n)\s*application\s+([\w]+)\s*;/.exec(control)?.[1] ?? ''
-  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? (['icoFoam', 'simpleFoam', 'interFoam'].includes(application) ? application : '')
+  const solver = /(?:^|\n)\s*solver\s+([\w]+)\s*;/.exec(control)?.[1] ?? (['icoFoam', 'simpleFoam', 'pimpleFoam', 'interFoam', 'scalarTransportFoam', 'potentialFoam', 'buoyantBoussinesqPimpleFoam'].includes(application) ? application : '')
   const required = ['0/U', 'system/blockMeshDict', 'system/controlDict', 'system/fvSchemes', 'system/fvSolution']
   const errors: string[] = []
   if (solver === 'icoFoam') required.push('0/p', 'constant/transportProperties')
-  else if (solver === 'simpleFoam') required.push('0/p', 'constant/transportProperties', 'constant/turbulenceProperties')
+  else if (solver === 'simpleFoam' || solver === 'pimpleFoam') required.push('0/p', 'constant/transportProperties', 'constant/turbulenceProperties')
+  else if (solver === 'scalarTransportFoam') required.push('0/T', 'constant/transportProperties')
+  else if (solver === 'potentialFoam') { /* U and the mesh; p is optional */ }
+  else if (solver === 'buoyantBoussinesqPimpleFoam') required.push('0/T', '0/p_rgh', '0/p', 'constant/transportProperties', 'constant/turbulenceProperties', 'constant/g')
   else if (solver === 'interFoam') required.push('0/p_rgh', 'constant/transportProperties', 'constant/turbulenceProperties', 'constant/g')
   else if (solver === 'incompressibleFluid') required.push('0/p', 'constant/physicalProperties', 'constant/momentumTransport')
   else if (solver === 'incompressibleVoF') {
@@ -76,7 +79,7 @@ export interface CaseValidationResult {
 }
 
 /** Never overwrite real time directories or the visible controlDict during smoke validation. */
-export async function validateCaseInIsolation(docker: Docker, caseDir: string, options: {
+export async function validateCaseInIsolation(docker: Docker | null, caseDir: string, options: {
   signal?: AbortSignal; steps?: number; onLine?: (line: string) => void; timeoutMs?: number
   onCommand?: (command: string, phase: 'start' | 'end', ok?: boolean) => void
   /** Run on this engine instead of the Foundation Docker image (the native engine passes its own). */
@@ -119,7 +122,8 @@ export async function validateCaseInIsolation(docker: Docker, caseDir: string, o
       const onLine = (line: string) => { commandLog = (commandLog + '\n' + line).slice(-2 * 1024 * 1024); options.onLine?.(line) }
       const exitCode = options.execute
         ? await options.execute({ command, args: [], caseDir: isolated, signal, onLine })
-        : await runDockerCommand(docker, { command, args: [], caseDir: isolated, signal, onLine })
+        : docker ? await runDockerCommand(docker, { command, args: [], caseDir: isolated, signal, onLine })
+        : (() => { throw new Error('No engine to validate the case on') })()
       log = (log + '\n' + commandLog).slice(-4 * 1024 * 1024)
       signal.throwIfAborted()
       const advanced = [...commandLog.matchAll(/(?:^|\n)Time\s*=\s*([\d.eE+-]+)/g)].some(match => Number(match[1]) > start) && /Solving for\s+\w+/.test(commandLog)

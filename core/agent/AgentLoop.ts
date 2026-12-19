@@ -34,6 +34,9 @@ export interface RunAgentLoopOptions {
   history?: Message[]
   /** Docker handle for run_command. Optional in tests. */
   docker?: Docker | null
+  /** The app's engine for run_command; when set Docker is not used (see MakeToolsOptions). */
+  execute?: import('../engine/engine.js').CommandExecutor
+  prepareCase?: (isolatedCaseDir: string) => void
   /** Progress sink — called with every step / tool / file event. */
   onEvent: (e: AgentEvent) => void
   /** Hard cap on agent steps. Default 16. */
@@ -82,6 +85,8 @@ export async function runAgentLoop(opts: RunAgentLoopOptions): Promise<AgentLoop
   const tools = makeTools({
     caseDir: opts.caseDir,
     docker: opts.docker ?? null,
+    ...(opts.execute ? { execute: opts.execute } : {}),
+    ...(opts.prepareCase ? { prepareCase: opts.prepareCase } : {}),
     onEvent: opts.onEvent,
     signal,
     readOnly: opts.readOnly ?? false,

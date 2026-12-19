@@ -14,6 +14,7 @@ import { runDockerCommand, meshCheckPassed } from '../docker/CommandRunner.js'
 import { safeCasePath, assertSafeDictionary } from '../run/casePolicy.js'
 import { validateCaseInIsolation } from '../run/validateCase.js'
 import { getDocsIndex } from './DocsIndex.js'
+import type { CommandExecutor } from '../engine/engine.js'
 
 /** Public event surface emitted as tools execute. The server forwards these as SSE. */
 export type AgentEvent =
@@ -31,6 +32,13 @@ export interface MakeToolsOptions {
   caseDir: string
   /** Optional Docker handle. If omitted, run_command throws — use for tests. */
   docker?: Docker | null
+  /**
+   * The app's engine. When given, run_command and its smoke test run here and Docker is never
+   * touched (the built-in engine: an unsupported step is reported, not run elsewhere).
+   */
+  execute?: CommandExecutor
+  /** Adjust the isolated smoke-test copy before it runs on `execute` (Foundation → ESI translation). */
+  prepareCase?: (isolatedCaseDir: string) => void
   /** Hard cap on solver smoke-test step count. */
   maxSolverSteps?: number
   signal?: AbortSignal
@@ -369,37 +377,35 @@ export function makeTools(opts: MakeToolsOptions) {
               !fs.existsSync(safeJoin(caseDir, 'system/blockMeshDict'))) {
             throw new Error('cannot run mesh commands before system/blockMeshDict exists')
           }
-          if (!docker) throw new Error('Docker is not available in this environment')
+          const engine = opts.execute
+          if (!engine && !docker) throw new Error('Docker is not available in this environment')
           const captured: string[] = []
           let lastSent = Date.now()
           let exitCode = -1
           const runIt = async () => {
             try {
-              exitCode = await runDockerCommand(docker, {
-                command: input.cmd,
-                args: [],
-                caseDir,
-                ...(opts.signal ? { signal: opts.signal } : {}),
-                onLine: (line) => {
-                  captured.push(line)
-                  if (captured.length > 20_000) captured.shift()
-                  // Throttle to 1 line / 80ms so the UI doesn't drown.
-                  const now = Date.now()
-                  if (now - lastSent >= 80 || captured.length <= 5) {
-                    onEvent({ type: 'tool-progress', id, line })
-                    lastSent = now
-                  }
-                },
-              })
+              const onLine = (line: string) => {
+                captured.push(line)
+                if (captured.length > 20_000) captured.shift()
+                // Throttle to 1 line / 80ms so the UI doesn't drown.
+                const now = Date.now()
+                if (now - lastSent >= 80 || captured.length <= 5) {
+                  onEvent({ type: 'tool-progress', id, line })
+                  lastSent = now
+                }
+              }
+              const command = { command: input.cmd, args: [], caseDir, ...(opts.signal ? { signal: opts.signal } : {}), onLine }
+              exitCode = engine ? await engine(command) : await runDockerCommand(docker!, command)
             } catch (err) {
               const message = err instanceof Error ? err.message : String(err)
-              throw new Error(`docker exec failed: ${message}`)
+              throw new Error(engine ? message : `docker exec failed: ${message}`)
             }
           }
 
           if (input.cmd === 'foamRun') {
-            const validation = await validateCaseInIsolation(docker, caseDir, {
+            const validation = await validateCaseInIsolation(docker ?? null, caseDir, {
               ...(opts.signal ? { signal: opts.signal } : {}),
+              ...(engine ? { execute: engine, ...(opts.prepareCase ? { prepare: opts.prepareCase } : {}) } : {}),
               steps: Math.min(input.steps ?? 5, maxSolverSteps),
               onLine: line => onEvent({ type: 'tool-progress', id, line }),
             })

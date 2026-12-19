@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { chooseEngine, engineInfo, resolveEngineKind } from '../../../core/engine/engine.js'
-import { createRustExecutor, findRustEngine, rustCommandFor } from '../../../core/engine/rustEngine.js'
+import { createRustExecutor, findRustEngine, rustCommandFor, rustPreflight, engineRefusalMessage, engineRefusalIn, skippedFunctionObjectsNote } from '../../../core/engine/rustEngine.js'
 import { starterFor } from '../../../core/caseModel/starters.js'
 
 /** A stand-in engine: a Node script that speaks the JSON-lines protocol. */
@@ -19,9 +19,10 @@ describe('rustCommandFor', () => {
   it('maps the pipeline commands onto engine commands with the real case folder', () => {
     expect(rustCommandFor('blockMesh', ['-case', '/cavity'], '/p/case')).toEqual(['mesh', '-case', '/p/case', '--json'])
     expect(rustCommandFor('checkMesh', ['-case', '/cavity'], '/p/case')).toEqual(['check', '-case', '/p/case', '--json'])
-    expect(rustCommandFor('foamRun', ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
-    for (const solver of ['icoFoam', 'simpleFoam', 'pimpleFoam', 'interFoam']) {
-      expect(rustCommandFor(solver, ['-case', '/cavity'], '/p/case')).toEqual(['run', '-case', '/p/case', '--json'])
+    const run = ['run', '-case', '/p/case', '--json', '-noFunctionObjects']
+    expect(rustCommandFor('foamRun', ['-case', '/cavity'], '/p/case')).toEqual(run)
+    for (const solver of ['icoFoam', 'simpleFoam', 'pimpleFoam', 'interFoam', 'scalarTransportFoam', 'potentialFoam', 'buoyantBoussinesqPimpleFoam']) {
+      expect(rustCommandFor(solver, ['-case', '/cavity'], '/p/case')).toEqual(run)
     }
     expect(rustCommandFor('setFields', ['-case', '/damBreak'], '/p/case')).toEqual(['setfields', '-case', '/p/case', '--json'])
     expect(rustCommandFor('foamToVTK', ['-case', '/cavity', '-ascii', '-useTimeName', '-fields', '(U p k)'], '/p/case')).toEqual(['vtk', '-case', '/p/case', '--json', '-fields', 'U,p,k'])
@@ -33,14 +34,25 @@ describe('rustCommandFor', () => {
   })
 })
 
+describe('skippedFunctionObjectsNote', () => {
+  it('turns the engine log line into a plain note naming what did not run', () => {
+    const note = skippedFunctionObjectsNote(['Solver : interFoam', 'Function objects skipped (-noFunctionObjects): interfaceHeight1 (interfaceHeight), probes (probes)', 'Time = 0.001'])
+    expect(note).toMatch(/^Function objects in controlDict were not run/)
+    expect(note).toContain('interfaceHeight1 (interfaceHeight), probes (probes)')
+    expect(note).toMatch(/solution itself is unaffected/)
+  })
+  it('is null when nothing was skipped', () => {
+    expect(skippedFunctionObjectsNote(['Solver : icoFoam', 'End'])).toBeNull()
+  })
+})
+
 describe('engine selection', () => {
   it('accepts OFS_ENGINE=rust', () => {
     expect(resolveEngineKind({ OFS_ENGINE: 'rust' })).toBe('rust')
   })
-  it('auto prefers the bundled engine over an installed OpenFOAM, then falls back', () => {
-    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true, () => true)).toBe('rust')
-    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true, () => false)).toBe('native')
-    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => false, () => false)).toBe('demo')
+  it('auto runs the built-in engine only, and never falls back to OpenFOAM or the demo', () => {
+    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true)).toBe('rust')
+    expect(() => chooseEngine({ OFS_ENGINE: 'auto' }, () => false)).toThrow(/built-in engine is missing[\s\S]*does not fall back to OpenFOAM/)
   })
   it('describes the built-in engine as a real solve that needs nothing installed', () => {
     const info = engineInfo('rust', '0.1.0')
@@ -98,5 +110,48 @@ describe('createRustExecutor', () => {
 
   it('refuses unsupported commands without starting the engine', async () => {
     await expect(createRustExecutor({ binary: '/does/not/exist' })({ command: 'snappyHexMesh', args: [], caseDir: os.tmpdir(), onLine: () => {} })).rejects.toThrow(/snappyHexMesh is not available/)
+  })
+})
+
+describe('rustPreflight', () => {
+  const caseDir = '/p/case'
+  it('accepts a case the engine can run', () => {
+    const bin = fakeEngine(`out({ type: 'info', application: 'icoFoam' }); out({ type: 'finished', status: 'ok' })`)
+    expect(rustPreflight(bin, caseDir, ['blockMesh', 'checkMesh', 'foamToVTK', 'foamRun'])).toEqual({ ok: true })
+  })
+  it('refuses a pipeline step the engine does not have, in plain words', () => {
+    const bin = fakeEngine(`out({ type: 'finished', status: 'ok' })`)
+    const result = rustPreflight(bin, caseDir, ['blockMesh', 'snappyHexMesh', 'foamRun'])
+    expect(result.ok).toBe(false)
+    expect(result.ok === false && result.reason).toMatch(/snappyHexMesh is not available in the built-in engine/)
+  })
+  it('refuses a solver the engine reports it cannot run, with its own message', () => {
+    const bin = fakeEngine(`out({ type: 'finished', status: 'failed', message: "controlDict: application 'rhoSimpleFoam' is not available in the built-in engine" })`)
+    const result = rustPreflight(bin, caseDir, ['blockMesh', 'foamRun'])
+    expect(result).toEqual({ ok: false, reason: "controlDict: application 'rhoSimpleFoam' is not available in the built-in engine" })
+  })
+  it('wraps the reason in a message that says nothing else was run', () => {
+    expect(engineRefusalMessage('X is not available')).toMatch(/^The built-in engine can't run this case: X is not available\.[\s\S]*OpenFOAM is not used/)
+  })
+})
+
+describe('engineRefusalIn', () => {
+  it('finds a capability refusal the engine reports while solving', () => {
+    const log = ['foam-engine (OpenFOAM Studio Rust solver core 0.1.0)', '', '--> FOAM FATAL ERROR: (foam-engine)',
+      '    constant/turbulenceProperties: RAS turbulence is not available for interFoam in the built-in engine yet (laminar only); set simulationType laminar']
+    expect(engineRefusalIn(log)).toBe('constant/turbulenceProperties: RAS turbulence is not available for interFoam in the built-in engine yet (laminar only); set simulationType laminar')
+    expect(engineRefusalIn(['--> FOAM FATAL ERROR: (foam-engine)', "    curved edges (arc, spline, polyLine, ...) are not supported yet; remove the 'edges' entries"])).toMatch(/^curved edges/)
+  })
+  it('treats a boundary condition the engine does not have as a refusal, in plain words', () => {
+    const log = ['--> FOAM FATAL ERROR: (foam-engine)',
+      "    /Users/x/projects/a1/runs/r1/case/0/p_rgh: field 'p_rgh': patch 'atmosphere': unknown boundary condition 'prghTotalPressure'; supported: calculated, empty, totalPressure, zeroGradient"]
+    expect(engineRefusalIn(log)).toBe("0/p_rgh: patch 'atmosphere' uses the boundary condition prghTotalPressure, which is not supported by the built-in engine (it has: calculated, empty, totalPressure, zeroGradient)")
+  })
+  it('leaves ordinary solver failures to diagnosis', () => {
+    expect(engineRefusalIn(['--> FOAM FATAL ERROR: (foam-engine)', '    p diverged at t=0.3 (NaN in the pressure solve)'])).toBeNull()
+    expect(engineRefusalIn(['Time = 0.1', 'Solving for Ux'])).toBeNull()
+  })
+  it('says the run stopped when the refusal came part-way', () => {
+    expect(engineRefusalMessage('RAS is not available', 'during')).toMatch(/^The built-in engine can't run this case: RAS is not available\. The run stopped there[\s\S]*OpenFOAM is not used/)
   })
 })

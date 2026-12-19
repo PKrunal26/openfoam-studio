@@ -10,6 +10,7 @@ import { useChatStore } from '@/store/useChatStore'
 import { useRunsStore } from '@/store/useRunsStore'
 import { useCaseModelStore } from '@/store/useCaseModelStore'
 import { usesShapeBuilder } from '@/lib/newProject'
+import { sidebarRunError, sidebarRunNotes } from '@/lib/engineRefusal'
 import { latestSolvedRun, runLabel, useWorkbenchStore, type Selection } from '@/store/useWorkbenchStore'
 import { AIPanel } from '@/components/ai/AIPanel'
 import { Button, EmptyState, Loading } from '@/components/ui/primitives'
@@ -64,6 +65,9 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
   const files = useProjectStore((s) => s.files)
   const loading = useProjectStore((s) => s.loading)
   const projectError = useProjectStore((s) => s.error)
+  const engineRefusal = useRunsStore((s) => sidebarRunError(s.status, s.errorMessage))
+  const runWarnings = useRunsStore((s) => s.warnings)
+  const runNotes = useMemo(() => sidebarRunNotes(runWarnings), [runWarnings])
   const tabs = useEditorStore((s) => s.tabs)
   const streaming = useChatStore((s) => s.streaming)
   const runStatus = useRunsStore((s) => s.status)
@@ -289,8 +293,9 @@ export function Workbench({ executable, inspectMode, onOpenSetup, onOpenSettings
           onAction={() => void onRun()}
           meshAction={meshAction}
           onMesh={() => void onRun('mesh')}
-          explanation={explanation(project, runStatus, missing, runStage)}
-          errors={[error, projectError].filter((e): e is string => !!e)}
+          explanation={engineRefusal ? 'Change the case to something the built-in engine supports, then run again.' : explanation(project, runStatus, missing, runStage)}
+          errors={[engineRefusal, error, projectError].filter((e): e is string => !!e)}
+          notes={runNotes}
         />
         <MeshActionContext.Provider value={{ label: meshAction.label, enabled: meshAction.kind === 'run', reason: meshAction.reason, run: () => void onRun('mesh') }}>
           <Content selection={selection} setup={setup} assistantOpen={assistantOpen} onOpenAssistant={() => setAssistantOpen(true)} />

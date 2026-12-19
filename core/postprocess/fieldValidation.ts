@@ -13,6 +13,8 @@ export interface FieldValidation {
 /** Validate actual written ASCII fields at an advanced time, without inferring convergence. */
 export function validateWrittenFields(caseDir: string, options: {
   startTime?: number; requiredFields?: string[]; time?: number
+  /** Accept fields written at the start time itself (a one-shot solver such as potentialFoam). */
+  atStart?: boolean
 } = {}): FieldValidation {
   const issues: string[] = []
   const checkedFields: string[] = []
@@ -27,7 +29,7 @@ export function validateWrittenFields(caseDir: string, options: {
     entry.isDirectory() && /^[\d]+(?:\.\d*)?(?:e[+-]?\d+)?$/i.test(entry.name) && Number.isFinite(Number(entry.name)))
     .map(entry => ({ name: entry.name, value: Number(entry.name) })).sort((a, b) => b.value - a.value)
   const selected = options.time === undefined ? times[0] : times.find(time => time.value === options.time)
-  if (!selected || selected.value <= (options.startTime ?? 0)) {
+  if (!selected || (options.atStart ? selected.value < (options.startTime ?? 0) : selected.value <= (options.startTime ?? 0))) {
     return { ok: false, time: selected?.value ?? null, checkedFields, issues: ['No written output time beyond the requested start time'], scope: 'finite-written-internal-fields' }
   }
   let initialFields: string[] = []

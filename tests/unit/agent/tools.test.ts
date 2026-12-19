@@ -165,6 +165,35 @@ describe('run_command', () => {
     const result = await exec(tools.run_command, { cmd: 'blockMesh' })
     expect(result).toEqual({ error: expect.stringContaining('Docker') })
   })
+
+  it('runs mesh commands on the given engine executor, never Docker', async () => {
+    fs.mkdirSync(path.join(tmpDir, 'system'), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, 'system/blockMeshDict'), '')
+    const calls: string[] = []
+    const engineTools = makeTools({
+      caseDir: tmpDir,
+      docker: null,
+      execute: async ({ command, onLine }) => { calls.push(command); onLine('Mesh OK.'); return 0 },
+      onEvent: (e) => events.push(e),
+    })
+    const result = await exec(engineTools.run_command, { cmd: 'blockMesh' })
+    expect(calls).toEqual(['blockMesh'])
+    expect(result).toMatchObject({ cmd: 'blockMesh', ok: true, exitCode: 0 })
+  })
+
+  it('reports an engine refusal plainly instead of running anything else', async () => {
+    fs.mkdirSync(path.join(tmpDir, 'system'), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, 'system/blockMeshDict'), '')
+    const engineTools = makeTools({
+      caseDir: tmpDir,
+      docker: null,
+      execute: async () => { throw new Error('snappyHexMesh is not available in the built-in engine yet.') },
+      onEvent: (e) => events.push(e),
+    })
+    const result = await exec(engineTools.run_command, { cmd: 'blockMesh' })
+    expect(result).toEqual({ error: expect.stringContaining('not available in the built-in engine') })
+    expect(JSON.stringify(result)).not.toMatch(/docker/i)
+  })
 })
 
 describe('event tracing', () => {

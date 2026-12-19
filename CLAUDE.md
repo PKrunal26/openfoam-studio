@@ -22,15 +22,15 @@ Tailwind v4 (CSS-first tokens) + own primitives (renderer/components/ui/primitiv
 Zustand stores, Monaco editor (`@monaco-editor/react`), vtk.js (`@kitware/vtk.js`) for the Geometry view, three.js for the Shapes view
 Vercel AI SDK (`ai` + `@ai-sdk/{anthropic,openai,google,openai-compatible}`) — BYOK, see `core/agent/llm.ts`
 Falls back to `claude` CLI (uses Claude Code login, no API key needed)
-OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker | native (ESI via installed OpenFOAM-vNNNN.app, core/engine/nativeEsi.ts; starter demo/starters/esi-cavity) | rust (built-in engine demo/engine/foam-engine, gitignored, built from the PRIVATE solver repo by scripts/build-engine.sh, JSON-lines adapter core/engine/rustEngine.ts; starter rust-cavity; blockMesh, setFields, icoFoam, simpleFoam laminar/kOmegaSST, laminar pimpleFoam/interFoam) | auto (rust if bundled, else native if app found, else demo; preview builds). Case Model → OpenFOAM case: core/compiler/compileCase.ts (wind tunnel/pipe → snappyHexMesh + simpleFoam; skipped once AI/editor edits the compiled files, projects/<id>/compiled.json); dam break uses demo/starters/esi-dambreak. Plan docs/plans/2026-12-16-native-esi.md
+OpenFOAM 13 (Foundation), image: microfluidica/openfoam:13 (override via OFS_OPENFOAM_IMAGE env). Engine: OFS_ENGINE=demo (default; replays recorded cavity output, no Docker) | docker | native (ESI via installed OpenFOAM-vNNNN.app, core/engine/nativeEsi.ts; starter demo/starters/esi-cavity) | rust (built-in engine demo/engine/foam-engine, gitignored, built from the PRIVATE solver repo by scripts/build-engine.sh, JSON-lines adapter core/engine/rustEngine.ts; starter rust-cavity; blockMesh, setFields, icoFoam, simpleFoam/pimpleFoam laminar or kOmegaSST, laminar interFoam, scalarTransportFoam, potentialFoam, laminar buoyantBoussinesqPimpleFoam; function objects are skipped with -noFunctionObjects and named in a sidebar note) | auto (the app's setting, set by electron-main: built-in engine ONLY — no fallback to OpenFOAM/Docker/demo; engine missing → plain startup error; rustPreflight refuses unsupported steps/solvers with a plain 422, engineRefusalIn turns mid-run engine refusals into a plain message; the assistant's run_command smoke tests also go through the app's engine). Case Model → OpenFOAM case: core/compiler/compileCase.ts (wind tunnel/pipe → snappyHexMesh + simpleFoam; skipped once AI/editor edits the compiled files, projects/<id>/compiled.json); dam break uses demo/starters/esi-dambreak. Plan docs/plans/2026-12-16-native-esi.md
 dockerode (Docker SDK for Node)
 Results: own legacy-VTK parser + engine in renderer/lib/vtk/ (React never imports vtk.js); Setup forms derive from case dicts via renderer/lib/foam/
 
 ## Dev / build
 `npm run dev`           Vite dev server + Electron (OFS_DEV=1, proxies :5173)
 `npm run build:renderer`  Build renderer to renderer/dist/ · `build:results-artifact` + scripts/export-results-artifact.ts = read-only Results workspace as a claude.ai artifact (renderer/artifact/, static /api shim)
-`npm run build:mac`     Package macOS app to dist/
-`npm run build:win`     Package Windows app to dist/
+`npm run build:mac` / `build:win`  Package macOS / Windows app to dist/
+`npm run ofs -- <cmd>`  Headless: drive the app without the window through the same backend API (scripts/ofs.ts → core/headless/: client, backend launcher, RunManager, dependency-free stdio MCP server `ofs mcp`); create/open/run/watch/stop/results. docs/HEADLESS.md
 `scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
 Releases: CI builds both installers on push to main (.github/workflows/build-mac.yml →
 tag `mac-latest`, build-windows.yml → tag `windows-latest`). Packaged app needs no
@@ -73,7 +73,7 @@ npm run test:stage4    # Ghia benchmark physics validation (~8 min)
 npm run test:stage5    # Conversation + recovery tests
 npm run test:agent     # Agent tools + DocsIndex unit tests (~1 sec, no LLM)
 npm run test:postprocess # Results-tab VTK parser/surface/series unit tests (~1 sec, no Docker)
-npm run test:unit      # All of tests/unit (agent + postprocess + paths + health + renderer), ~2 sec
+npm run test:unit      # All of tests/unit (agent + postprocess + paths + health + renderer), ~2 sec · test:headless = real backend + engine on the cavity (~2 sec, skips without demo/engine/foam-engine)
 
 ## Stage 0 success definition
 All 5 tests pass:

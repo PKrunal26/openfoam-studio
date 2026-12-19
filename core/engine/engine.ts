@@ -45,17 +45,21 @@ export function resolveEngineKind(env: Record<string, string | undefined>): Engi
 }
 
 /**
- * OFS_ENGINE=auto picks the built-in engine when the app ships one, else the native engine
- * when an OpenFOAM.app is installed, else the demo.
+ * OFS_ENGINE=auto (the app's setting) runs the built-in engine and nothing else. If the app
+ * does not ship one it says so; it never falls back to an installed OpenFOAM, Docker or the
+ * recorded demo. The other names stay as explicit developer overrides.
  */
-export function chooseEngine(env: Record<string, string | undefined>, hasNativeApp: () => boolean, hasRustEngine: () => boolean = () => false): EngineKind {
-  if (env['OFS_ENGINE']?.trim() === 'auto') return hasRustEngine() ? 'rust' : hasNativeApp() ? 'native' : 'demo'
+export function chooseEngine(env: Record<string, string | undefined>, hasRustEngine: () => boolean): EngineKind {
+  if (env['OFS_ENGINE']?.trim() === 'auto') {
+    if (hasRustEngine()) return 'rust'
+    throw new Error('The built-in engine is missing from this install (demo/engine/foam-engine). OpenFOAM Studio runs cases only on its built-in engine and does not fall back to OpenFOAM. Reinstall the app, or for a source checkout build it with scripts/build-engine.sh.')
+  }
   return resolveEngineKind(env)
 }
 
 export function engineInfo(kind: EngineKind, version?: string): EngineInfo {
   if (kind === 'demo') return { kind, label: 'Demo engine', detail: 'Replays a recorded run. No OpenFOAM is executed.', simulated: true }
-  if (kind === 'rust') return { kind, label: `Built-in engine ${version ?? ''}`.trim(), detail: 'Solves inside the app with the OpenFOAM Studio solver (icoFoam, simpleFoam laminar or kOmegaSST, laminar pimpleFoam and interFoam). Nothing else to install.', simulated: false }
+  if (kind === 'rust') return { kind, label: `Built-in engine ${version ?? ''}`.trim(), detail: 'Solves inside the app with the OpenFOAM Studio solver (icoFoam, simpleFoam and pimpleFoam laminar or kOmegaSST, laminar interFoam, scalarTransportFoam, potentialFoam, laminar buoyantBoussinesqPimpleFoam). Nothing else to install.', simulated: false }
   if (kind === 'native') return { kind, label: `ESI OpenFOAM ${version ?? ''}`.trim(), detail: 'Runs ESI OpenFOAM natively from OpenFOAM.app on this Mac.', simulated: false }
   return { kind, label: 'Docker · OpenFOAM 13', detail: 'Runs Foundation OpenFOAM 13 in a Docker container.', simulated: false }
 }

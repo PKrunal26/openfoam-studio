@@ -55,7 +55,7 @@ function runDetail(run: api.RunRecord): string | null {
   return statusText(run.status)
 }
 
-export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanation, errors }: {
+export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanation, errors, notes = [] }: {
   setup: SetupState
   action: RunAction
   onAction: () => void
@@ -64,6 +64,8 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
   onMesh?: () => void
   explanation?: string
   errors: string[]
+  /** Information about the last run that is not an error (shown above the Run button). */
+  notes?: string[]
 }) {
   const selection = useWorkbenchStore((s) => s.selection)
   const select = useWorkbenchStore((s) => s.select)
@@ -188,6 +190,7 @@ export function Sidebar({ setup, action, onAction, meshAction, onMesh, explanati
 
       <div className="shrink-0 space-y-2.5 border-t p-4">
         {errors.map((error) => <Notice key={error} tone="error">{error}</Notice>)}
+        {notes.map((note) => <Notice key={note} tone="info">{note}</Notice>)}
         {action.kind === 'stop' ? (
           <Button variant="danger" className="w-full justify-between" onClick={onAction}>{action.label}<Square size={13} className="fill-current" /></Button>
         ) : (

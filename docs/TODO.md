@@ -13,13 +13,19 @@
 - `done` · Run path calls the bundled `foam-engine` binary (`OFS_ENGINE=rust`; `auto` prefers it)
 - `done` · Preview P7 arm64 DMG built; packaged server ran the teaching cavity end to end with no OpenFOAM on PATH
 - `pending` · Bundle the engine in CI release builds (workflows cannot reach the private solver repo yet)
-- `pending` · Windows build of the engine + installer
+- `in-progress` · Windows build of the engine + installer (P8 cross-built 2026-12-19; not yet run on Windows)
+- `pending` · Engine: prghTotalPressure BC and VoF `interfaceCompression` scheme so OpenFOAM 13 dam breaks run as written; kEpsilon; interFoam/buoyant RAS
 - `pending` · Universal (x86_64) Mac binary; signing/notarization covers the engine too
 - `done` · Engine runs setFields + interFoam (dam break), laminar pimpleFoam, simpleFoam kOmegaSST
 - `pending` · Foundation `incompressibleVoF` cases (AI-written dam breaks) need a Foundation→ESI translation like incompressibleFluid has
 - `pending` · Cases the engine cannot run yet: snappyHexMesh (wind tunnel), transient RAS, schemes beyond what the solvers parse, curved blockMesh edges
 - `pending` · Click through the Electron window itself (browser pane run done 2026-12-18) incl. Stop
 - `pending` · Native project format (small project file + app-managed results)
+- `done` · No silent fallback: `auto` = built-in engine only; unsupported cases refused in plain words (2026-12-19, branch native/engine-only-headless)
+- `done` · Headless: `npm run ofs` CLI + stdio MCP server over the same backend API (docs/HEADLESS.md)
+- `pending` · Headless from the packaged app (server.compiled.js under Electron's Node); Windows/Linux config paths
+- `pending` · Headless/MCP: expose /generate (prompt → case) and apply-fix
+- `pending` · Package the MCP server as a Claude Code plugin
 
 ## Native ESI app, phase by phase — 2026-12-16
 

@@ -124,10 +124,9 @@ describe('createNativeEsiExecutor', () => {
 })
 
 describe('engine choice', () => {
-  it('accepts native and auto, and auto prefers an installed OpenFOAM.app', () => {
+  it('accepts native only when asked for by name; auto never picks an installed OpenFOAM.app', () => {
     expect(resolveEngineKind({ OFS_ENGINE: 'native' })).toBe('native')
-    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true)).toBe('native')
-    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => false)).toBe('demo')
+    expect(chooseEngine({ OFS_ENGINE: 'auto' }, () => true)).toBe('rust')
     expect(chooseEngine({}, () => true)).toBe('demo')
     expect(chooseEngine({ OFS_ENGINE: 'docker' }, () => true)).toBe('docker')
   })

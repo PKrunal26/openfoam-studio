@@ -27,7 +27,7 @@ export interface RunEvidence {
 }
 
 /** Log evidence is separate from exit status, field checks and physics validation. */
-export function evaluateRunEvidence(log: string, controlDict: string): RunEvidence {
+export function evaluateRunEvidence(log: string, controlDict: string, options: { oneShot?: boolean } = {}): RunEvidence {
   const issues: string[] = []
   const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/
   const finiteNumber = (value: string): number | null => numeric.test(value) && Number.isFinite(Number(value)) ? Number(value) : null
@@ -76,7 +76,9 @@ export function evaluateRunEvidence(log: string, controlDict: string): RunEviden
       }
     }
   }
-  if (!advanced) issues.push('No solver time advanced beyond the requested startTime')
+  // A one-shot solver (potentialFoam) writes at the start time and never advances.
+  if (options.oneShot && finalTime === null) finalTime = startTime
+  if (!advanced && !options.oneShot) issues.push('No solver time advanced beyond the requested startTime')
   const ended = /^\s*End\s*$/m.test(log)
   if (!ended) issues.push('Solver did not report its End completion marker')
   // Relative roundoff tolerance accommodates decimal time-step arithmetic;
@@ -84,12 +86,12 @@ export function evaluateRunEvidence(log: string, controlDict: string): RunEviden
   const tolerance = endTime === null ? 0 : Math.max(1, Math.abs(endTime)) * 1e-9
   // residualControl ends a steady SIMPLE run early on purpose; OpenFOAM says so in one line.
   const converged = /^\s*SIMPLE solution converged in \d+ iterations\s*$/m.test(log)
-  const reachedEnd = finalTime !== null && endTime !== null && (finalTime >= endTime - tolerance || converged)
+  const reachedEnd = options.oneShot ? true : finalTime !== null && endTime !== null && (finalTime >= endTime - tolerance || converged)
   if (!reachedEnd) issues.push(`Final solver time ${finalTime ?? '(missing)'} did not reach requested endTime ${endTime ?? '(unknown)'}`)
   if (hasFatalSolverLog(log)) {
     issues.push('Solver log contains a fatal error or non-finite numerical value')
   }
-  const completed = ended && reachedEnd && advanced && issues.length === 0
+  const completed = ended && reachedEnd && (advanced || !!options.oneShot) && issues.length === 0
   return {
     ok: completed,
     advanced,

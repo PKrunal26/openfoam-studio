@@ -36,7 +36,7 @@ export type RunEvent =
   | { type: 'diagnosis'; result: unknown }
   | { type: 'exhausted' }
   | { type: 'unknown-error'; log: string }
-  | { type: 'done'; status?: string }
+  | { type: 'done'; status?: string; warnings?: string[] }
 
 interface StreamHandle {
   abort: () => void

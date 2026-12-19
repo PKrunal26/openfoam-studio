@@ -1197,3 +1197,78 @@ Use one entry per work session.
   driven in the browser: Dam break scenario ran blockMesh, checkMesh, setFields, solve (1 s,
   2.0 s wall), VTK, all exit 0, alpha.water shown at 21 times; teaching cavity ran to 10 s.
   Not covered: Stop button in the UI (unit + engine tests only); the Electron window itself.
+
+## 2026-12-19 — Built-in engine only (no OpenFOAM fallback); headless CLI + MCP server
+
+Branch `native/engine-only-headless` from `ux/home-and-workbench`.
+
+- `core/engine/engine.ts`: `chooseEngine(env, hasRustEngine)`; `OFS_ENGINE=auto` is the
+  built-in engine or a plain error, never an installed OpenFOAM.app, Docker or the demo.
+  `demo/electron-main.cjs` now passes `OFS_ENGINE=auto` to every build, not only previews.
+- `core/engine/rustEngine.ts`: `rustPreflight` (pipeline steps + `foam-engine info`),
+  `engineRefusalMessage`, `engineRefusalIn` (engine's own "not available/supported" message
+  from a failed command).
+- `demo/server.ts`: native engine only when asked for by name; runs refuse before starting
+  (422, run folder removed) when the engine cannot run a step or the solver; a mid-run engine
+  refusal gets the plain message and skips diagnose/retry; the API-key assistant's
+  `run_command` (blockMesh/checkMesh/setFields and the foamRun smoke test) runs on the app's
+  engine (`core/agent/tools.ts` `execute`/`prepareCase`, `AgentLoop.ts`), not Docker.
+  `core/run/validateCase.ts` accepts no Docker handle when an executor is given.
+- Window: `renderer/lib/engineRefusal.ts` + `Workbench.tsx` show an engine refusal as a notice
+  beside Run (a refused run has no run view to show it in).
+- Headless: `core/headless/{client,backend,runs,mcp}.ts`, `scripts/ofs.ts` (`npm run ofs`),
+  `docs/HEADLESS.md`. Same HTTP API as the window; backend auto-started detached with
+  `OFS_ENGINE=auto`, or the open app's backend is reused. MCP server is dependency-free stdio.
+- Files: above plus tests `tests/unit/engine/{rustEngine,nativeEsi}.test.ts`,
+  `tests/unit/agent/tools.test.ts`, `tests/unit/renderer/engineRefusal.test.ts`,
+  `tests/unit/headless/headless.test.ts`, `tests/headless/cavity.test.ts`; `package.json`
+  (`ofs`, `test:headless`), `CLAUDE.md`, `docs/TODO.md`.
+- Verification: engine/agent/renderer tests seen failing first (headless unit tests written
+  after the code); unit 533/533; test:headless 4/4; tsc clean (core, server, renderer).
+  Cavity headless via CLI: success, 400 cells, cell |U| max 0.84047, p residual 8.8e-7;
+  `watch` from a second shell and `stop` from a third aborted a 2000 s run at t≈399.
+  Claude Code (`claude -p --mcp-config`, haiku) created, ran and read back a cavity through
+  the MCP tools. Engine refusals: snappyHexMeshDict case refused before running (CLI exit 2,
+  MCP `refused`, window notice beside Run, no run folder); dam break with RAS refused at the
+  solve with the engine's own reason. Backend with `auto` and no engine refuses to start.
+- Not covered: Electron window itself (browser pane against the backend only); packaged app
+  as headless backend; AI assistant smoke test on the engine with a real model (unit-tested
+  with a stub executor); CI still ships no engine, so CI installers now fail plainly at start.
+
+## 2026-12-19 — Preview P8 arm64 DMG with the built-in engine
+
+- Built `dist/releases/OpenFOAM-Studio-Preview-P8-arm64.dmg` (149 MB) from
+  `native/engine-only-headless` working tree, built-in engine bundled; installed it and ran the
+  cavity on the installed app's backend with its bundled engine. Details, hash and limits in
+  `docs/releases/2026-12-19-preview-p8.md`. No code changes.
+
+## 2026-12-19 — Preview P8 Windows installer (cross-built on the Mac)
+
+- `dist/releases/OpenFOAM-Studio-Preview-P8-Setup-x64.exe` (134 MB): engine cross-compiled
+  for Windows x64 on the Mac, bundled as
+  `demo/engine/foam-engine.exe`; packaged from `electron-builder.win.json` with Preview
+  settings. Contents checked; nothing run on Windows. Details in
+  `docs/releases/2026-12-19-preview-p8.md`. No code changes.
+
+## 2026-12-19 — Engine update: function objects, new solvers, OpenFOAM 13 dam breaks
+
+- Built-in engine (private solver repo, rebuilt): `-noFunctionObjects` skips function objects
+  and names them in the log; transient kOmegaSST through pimpleFoam; runs scalarTransportFoam,
+  potentialFoam and buoyantBoussinesqPimpleFoam.
+- App: `rustCommandFor` passes `-noFunctionObjects`; `skippedFunctionObjectsNote` turns the
+  engine line into a run warning shown as an info notice beside Run (`sidebarRunNotes`,
+  runs store `warnings`, Sidebar `notes`) and printed by `ofs results`.
+- `foundationToEsi.ts`: `incompressibleVoF` → interFoam (phaseProperties +
+  physicalProperties.<phase> → transportProperties); `expandPatchGroups` spells out patch-group
+  keys (`wall { … }`) as `"(a|b)"` for the engine. Untranslatable modules now get the plain
+  engine-refusal message.
+- `engineRefusalIn`: an unknown boundary condition (e.g. prghTotalPressure) is a plain refusal.
+- `validateCase.ts` readiness accepts pimpleFoam and the three new solvers;
+  `core/run/outputProfile.ts` + `evaluateRunEvidence({oneShot})` + `validateWrittenFields
+  ({atStart})` so potentialFoam (writes at t=0) and scalarTransportFoam (no p) verify.
+- Engine description text updated (`core/engine/engine.ts`, CLAUDE.md).
+- Tests: `tests/unit/engine/{rustEngine,foundationToEsi,readinessSolvers,outputProfile}.test.ts`,
+  `tests/unit/renderer/engineRefusal.test.ts` (each seen failing first); unit suite 547/547;
+  engine tests pass in the private repo. Through the headless app, old vs new engine: cavity,
+  app dam break (with and without probes), laminar and kOmegaSST transient cavities, pitzDaily
+  and one case per new solver; results identical where both ran, times within noise.

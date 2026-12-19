@@ -5,6 +5,7 @@
   "main": "demo/electron-main.cjs",
   "scripts": {
     "demo": "tsx demo/server.ts",
+    "ofs": "tsx scripts/ofs.ts",
     "app": "electron demo/electron-main.cjs",
     "dev:renderer": "VITE_API_BASE_URL=http://localhost:3456 vite",
     "dev": "OFS_DEV=1 concurrently -n vite,electron -c blue,magenta \"npm:dev:renderer\" \"npm:app\"",
@@ -24,6 +25,7 @@
     "test:agent": "vitest run tests/unit/agent",
     "test:postprocess": "vitest run tests/unit/postprocess",
     "test:unit": "vitest run tests/unit",
+    "test:headless": "vitest run tests/headless",
     "scrape:docs": "tsx scripts/scrape-openfoam-docs.ts",
     "typecheck": "npm run typecheck:core && npm run typecheck:server && npm run typecheck:renderer",
     "typecheck:core": "tsc -p tsconfig.core.json --noEmit",
