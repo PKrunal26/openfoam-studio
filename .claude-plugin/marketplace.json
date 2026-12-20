@@ -1,0 +1,12 @@
+{
+  "name": "openfoam-studio",
+  "owner": { "name": "OpenFOAM Studio" },
+  "description": "OpenFOAM Studio's Claude Code plugin. For now: add this checkout as a local marketplace (see plugins/openfoam-studio/README.md).",
+  "plugins": [
+    {
+      "name": "openfoam-studio",
+      "source": "./plugins/openfoam-studio",
+      "description": "Set up, run and read CFD simulations on OpenFOAM Studio's built-in engine from Claude Code."
+    }
+  ]
+}

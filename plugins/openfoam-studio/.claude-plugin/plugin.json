@@ -1,0 +1,52 @@
+{
+  "name": "openfoam-studio",
+  "displayName": "OpenFOAM Studio",
+  "version": "0.1.0",
+  "description": "Set up, run and read CFD simulations on OpenFOAM Studio's built-in engine: create projects, edit case files, mesh with blockMesh, solve, and read results as text.",
+  "author": {
+    "name": "OpenFOAM Studio"
+  },
+  "repository": "https://github.com/PKrunal26/openfoam-studio",
+  "license": "MIT",
+  "keywords": [
+    "cfd",
+    "openfoam",
+    "simulation"
+  ],
+  "network": {
+    "hosts": [
+      "localhost",
+      "127.0.0.1"
+    ]
+  },
+  "mcpServers": {
+    "studio": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/launch.mjs"
+      ],
+      "env": {
+        "OFS_PLUGIN_APP_FOLDER": "${user_config.app_folder}",
+        "OFS_PLUGIN_ENGINE": "${user_config.engine_path}",
+        "OFS_PLUGIN_PROJECTS_FOLDER": "${user_config.projects_folder}"
+      }
+    }
+  },
+  "userConfig": {
+    "app_folder": {
+      "type": "directory",
+      "title": "OpenFOAM Studio folder",
+      "description": "Your OpenFOAM Studio source checkout (with npm install done). Leave empty to use the checkout this plugin came from, else ~/Projects/openfoam-studio."
+    },
+    "engine_path": {
+      "type": "file",
+      "title": "Built-in engine (foam-engine)",
+      "description": "Path to the foam-engine binary. Leave empty to use demo/engine/foam-engine in the app folder, else the one inside an installed OpenFOAM Studio app."
+    },
+    "projects_folder": {
+      "type": "directory",
+      "title": "Projects folder",
+      "description": "Where projects are kept. Leave empty to share the desktop app's projects."
+    }
+  }
+}

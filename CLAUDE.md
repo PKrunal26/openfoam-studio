@@ -30,7 +30,7 @@ Results: own legacy-VTK parser + engine in renderer/lib/vtk/ (React never import
 `npm run dev`           Vite dev server + Electron (OFS_DEV=1, proxies :5173)
 `npm run build:renderer`  Build renderer to renderer/dist/ · `build:results-artifact` + scripts/export-results-artifact.ts = read-only Results workspace as a claude.ai artifact (renderer/artifact/, static /api shim)
 `npm run build:mac` / `build:win`  Package macOS / Windows app to dist/
-`npm run ofs -- <cmd>`  Headless: drive the app without the window through the same backend API (scripts/ofs.ts → core/headless/: client, backend launcher, RunManager, dependency-free stdio MCP server `ofs mcp`); create/open/run/watch/stop/results. docs/HEADLESS.md
+`npm run ofs -- <cmd>`  Headless: drive the app without the window through the same backend API (scripts/ofs.ts → core/headless/: client, backend launcher, RunManager, dependency-free stdio MCP server `ofs mcp`); create/open/run/watch/stop/results. docs/HEADLESS.md. Claude Code plugin: plugins/openfoam-studio (launcher finds checkout + engine; marketplace .claude-plugin/)
 `scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
 Releases: CI builds both installers on push to main (.github/workflows/build-mac.yml →
 tag `mac-latest`, build-windows.yml → tag `windows-latest`). Packaged app needs no

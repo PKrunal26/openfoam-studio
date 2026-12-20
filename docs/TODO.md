@@ -8,7 +8,19 @@
 
 ---
 
-## Built-in engine swap (no OpenFOAM install) — 2026-12-18
+## Claude Code plugin v0 — 2026-12-20
+
+- `done` Package the headless MCP server as a plugin: `plugins/openfoam-studio/` (manifest,
+  launcher, skill) + repo marketplace `.claude-plugin/marketplace.json`. Branch
+  `plugin/claude-code-v0`, not merged.
+- `done` Tests: `tests/unit/claudePlugin.test.ts`, `tests/headless/plugin.test.ts` (cavity over
+  MCP through the launcher). `claude plugin validate` passes; Claude Code loads it and connects.
+- `pending` Try it in the Claude Code desktop app on macOS.
+- `pending` Run from the installed app alone (no checkout): bundle the MCP server with the app.
+- `pending` Upgrade with the typed API (api/contract-v1) and the case-diagram tool.
+- `pending` Public install (`/plugin marketplace add PKrunal26/openfoam-studio`): needs a decision.
+
+ (no OpenFOAM install) — 2026-12-18
 
 - `done` · Run path calls the bundled `foam-engine` binary (`OFS_ENGINE=rust`; `auto` prefers it)
 - `done` · Preview P7 arm64 DMG built; packaged server ran the teaching cavity end to end with no OpenFOAM on PATH

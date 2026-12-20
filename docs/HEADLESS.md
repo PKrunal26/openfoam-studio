@@ -82,7 +82,25 @@ claude --mcp-config ofs-mcp.json
 ```
 
 The server has no dependencies beyond Node and speaks MCP over stdio (initialize, tools/list,
-tools/call), so packaging it as a plugin is a matter of shipping this command.
+tools/call).
+
+### As a Claude Code plugin
+
+`plugins/openfoam-studio/` packages this server as a plugin, with a skill that tells Claude
+how to use the tools and what the engine can run. The repo root holds the marketplace
+(`.claude-plugin/marketplace.json`). Install from a checkout:
+
+```
+/plugin marketplace add /Users/<you>/Projects/openfoam-studio
+/plugin install openfoam-studio@openfoam-studio
+```
+
+Its launcher (`server/launch.mjs`) finds the checkout (plugin setting, the checkout the plugin
+was added from, then `~/Projects/openfoam-studio`) and the engine (plugin setting,
+`OFS_RUST_ENGINE`, `demo/engine/foam-engine`, then an installed app in `/Applications`), and
+runs `scripts/ofs.ts mcp`. When something is missing it serves a single `studio_status` tool
+that says what and how to fix it. Tests: `tests/unit/claudePlugin.test.ts`,
+`tests/headless/plugin.test.ts`. Details: `plugins/openfoam-studio/README.md`.
 
 ## When the engine cannot run a case
 

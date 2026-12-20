@@ -1292,3 +1292,17 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
   connection; on CI's Linux runner the client sometimes saw the close as `EPIPE` before
   reading the 413 (failed twice on 01162fe). The test now accepts 413 or a reset and still
   checks the server answers the next request. Server unchanged.
+
+## 2026-12-20 — Claude Code plugin v0 (branch plugin/claude-code-v0)
+
+- New `plugins/openfoam-studio/`: a Claude Code plugin that packages the existing headless MCP
+  server. `.claude-plugin/plugin.json` registers one stdio server (`studio`) and three optional
+  settings; `server/launch.mjs` (plain Node) finds the source checkout and the built-in engine,
+  then runs `scripts/ofs.ts mcp` with `OFS_RUST_ENGINE` set. Missing checkout, packages or engine
+  give a single `studio_status` tool with a plain message instead of a dead server.
+  `skills/openfoam-studio/SKILL.md` covers the flow and the engine's limits.
+- New `.claude-plugin/marketplace.json` at the repo root so a checkout can be added as a local
+  marketplace (plugin then loads in place).
+- No engine binary or solver source in the plugin. MCP server and backend unchanged.
+- Tests: `tests/unit/claudePlugin.test.ts`, `tests/headless/plugin.test.ts`. Docs: HEADLESS.md,
+  plugin README, CLAUDE.md line, TODO.md.
