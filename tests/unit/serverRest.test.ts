@@ -46,7 +46,15 @@ describe('production server REST safety', () => {
     expect((await backend.request('/api/projects', json({ name: 42 }))).status).toBe(400)
     expect((await backend.request('/settings', json({ model: [] }))).status).toBe(400)
     expect((await backend.request('/settings', json({ removeApiKeys: ['invalid-provider'] }))).status).toBe(400)
-    expect((await backend.request('/api/projects', json({ prompt: 'x'.repeat(2 * 1024 * 1024) }))).status).toBe(413)
+    // The server answers 413 and closes the connection; a client still sending the body
+    // may see that as a reset (EPIPE) instead of reading the 413. Either is a rejection.
+    const oversized = await backend.request('/api/projects', json({ prompt: 'x'.repeat(2 * 1024 * 1024) }))
+      .then(response => response.status, (error: unknown) => {
+        const code = ((error as { cause?: { code?: string } }).cause?.code) ?? ''
+        if (['EPIPE', 'ECONNRESET'].includes(code)) return 'reset'
+        throw error
+      })
+    expect([413, 'reset']).toContain(oversized)
     expect((await backend.request('/api/projects')).status).toBe(200)
   })
 

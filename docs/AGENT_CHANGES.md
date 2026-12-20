@@ -1285,3 +1285,10 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
   where the runner context is not allowed, so GitHub could not parse the file and logged a
   failed run on every push. `OFS_CONFIG_DIR` is now set from `$RUNNER_TEMP` in a step.
   The workflow is kept: `release-candidate.yml` calls it to run the full staged suite.
+
+## 2026-12-20 — Oversized-body check in serverRest test no longer flaky on Linux
+
+- `tests/unit/serverRest.test.ts`: the server answers a 2 MB body with 413 and closes the
+  connection; on CI's Linux runner the client sometimes saw the close as `EPIPE` before
+  reading the 413 (failed twice on 01162fe). The test now accepts 413 or a reset and still
+  checks the server answers the next request. Server unchanged.
