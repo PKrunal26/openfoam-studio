@@ -104,3 +104,15 @@ describe('launcher setup', () => {
     expect((lines[2] as any).result).toMatchObject({ isError: true, content: [{ type: 'text', text: "OpenFOAM Studio can't start: the engine is missing." }] })
   })
 })
+
+describe('launcher setup with more than one checkout', () => {
+  it.skipIf(!fs.existsSync(path.join(ROOT, 'node_modules', 'tsx')))('prefers the checkout that has its packages installed', () => {
+    const home = tempDir()
+    const bare = path.join(tempDir(), 'worktree')
+    for (const f of ['scripts/ofs.ts', 'core/headless/mcp.ts', 'plugins/openfoam-studio/x']) { fs.mkdirSync(path.dirname(path.join(bare, f)), { recursive: true }); fs.writeFileSync(path.join(bare, f), '') }
+    fs.writeFileSync(path.join(bare, 'package.json'), JSON.stringify({ name: 'openfoam-studio' }))
+    const setup = resolveSetup({ env: { OFS_APP_ROOT: ROOT, OFS_RUST_ENGINE: fakeEngine(tempDir()) }, pluginRoot: path.join(bare, 'plugins', 'openfoam-studio'), home })
+    expect(setup).toMatchObject({ ok: true, appFolder: ROOT })
+    expect(resolveSetup({ env: {}, pluginRoot: path.join(bare, 'plugins', 'openfoam-studio'), home }).problem).toMatch(/npm install/)
+  })
+})

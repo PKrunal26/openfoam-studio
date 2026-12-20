@@ -76,8 +76,10 @@ export function resolveSetup({ env = process.env, pluginRoot, home = os.homedir(
     if (!isAppFolder(setFolder)) return { ok: false, problem: `The OpenFOAM Studio folder set for this plugin (${setFolder}) is not an OpenFOAM Studio checkout: it has no scripts/ofs.ts. Point the plugin's "OpenFOAM Studio folder" option at your checkout, for example ~/Projects/openfoam-studio.` }
     appFolder = setFolder
   } else {
-    const candidates = [enclosingAppFolder(pluginRoot ?? '/'), configValue(env['OFS_APP_ROOT']), path.join(home, 'Projects', 'openfoam-studio')]
-    appFolder = candidates.find(isAppFolder) ?? ''
+    // Prefer a checkout with its packages installed: a plugin loaded from a fresh worktree then
+    // still runs on the main checkout.
+    const candidates = [enclosingAppFolder(pluginRoot ?? '/'), configValue(env['OFS_APP_ROOT']), path.join(home, 'Projects', 'openfoam-studio')].filter(isAppFolder)
+    appFolder = candidates.find(dir => fs.existsSync(path.join(dir, 'node_modules', 'tsx', 'dist', 'cli.mjs'))) ?? candidates[0] ?? ''
     if (!appFolder) return { ok: false, problem: 'Could not find your OpenFOAM Studio folder. This plugin runs the app from its source checkout: clone it to ~/Projects/openfoam-studio and run npm install there, or set the plugin\'s "OpenFOAM Studio folder" option.' }
   }
   const tsx = path.join(appFolder, 'node_modules', 'tsx', 'dist', 'cli.mjs')
