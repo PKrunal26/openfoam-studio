@@ -17,8 +17,10 @@ jobs:
     timeout-minutes: 60
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      OFS_CONFIG_DIR: ${{ runner.temp }}/ofs-candidate-config
     steps:
+      # The runner context is not available in job-level env, so set this in a step.
+      - name: Point the app config at a temporary folder
+        run: echo "OFS_CONFIG_DIR=$RUNNER_TEMP/ofs-candidate-config" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.sha }}

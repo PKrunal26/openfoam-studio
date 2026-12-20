@@ -1278,3 +1278,10 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
 - Built `OpenFOAM-Studio-Preview-P9-arm64.dmg` and `-Setup-x64.exe` from 350d5ba with the
   updated engine; installed the DMG and ran cavity, dam break and the new-solver cases.
   Details in `docs/releases/2026-12-19-preview-p9.md`. No code changes.
+
+## 2026-12-20 — Fix the "Full candidate validation" workflow file
+
+- `.github/workflows/candidate-validation.yml` used `${{ runner.temp }}` in job-level `env`,
+  where the runner context is not allowed, so GitHub could not parse the file and logged a
+  failed run on every push. `OFS_CONFIG_DIR` is now set from `$RUNNER_TEMP` in a step.
+  The workflow is kept: `release-candidate.yml` calls it to run the full staged suite.
