@@ -11,6 +11,7 @@ import path from 'node:path'
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { atomicWrite } from '../../core/project/files.js'
 import type { Value } from './expr.js'
+import type { EngineChoice } from './tutorials.js'
 
 export interface Student {
   id: string
@@ -35,6 +36,8 @@ export interface RunRef {
   changed: Record<string, Value>
   /** Case files the student edited by hand for this run. */
   overridden: string[]
+  /** Engine that solved it; absent on runs made before the choice existed (OpenFOAM). */
+  engine?: EngineChoice
 }
 
 export interface Workspace {
@@ -42,6 +45,8 @@ export interface Workspace {
   values: Record<string, Value>
   overrides: Record<string, string>
   runs: RunRef[]
+  /** Engine for the next run; absent means OpenFOAM. */
+  engine?: EngineChoice
   nextRunNumber: number
   updatedAt: string
   openedAt: string

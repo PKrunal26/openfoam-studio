@@ -2,10 +2,10 @@ import type { ReactNode } from 'react'
 import { Box, FileCode, Play, Trash2, X } from 'lucide-react'
 import { isActive, type RunView } from '@c/api'
 import { useWorkbench, type Selection } from '@c/store'
-import { Button, Notice, Tag, cn, formatDuration } from '@c/ui/primitives'
+import { Button, Notice, Segmented, Tag, cn, formatDuration } from '@c/ui/primitives'
 import { ItemIcon, SECTION_LABELS, SECTION_ORDER, StatusBlock, statusText } from './icons'
 
-const STAGE_LABEL = { mesh: 'Meshing', initialise: 'Initialising', solve: 'Solving', export: 'Exporting' } as const
+const STAGE_LABEL = { setup: 'Checking case', mesh: 'Meshing', initialise: 'Initialising', solve: 'Solving', export: 'Exporting' } as const
 
 function Group({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -56,6 +56,9 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
   const select = useWorkbench((state) => state.select)
   const deleteRun = useWorkbench((state) => state.deleteRun)
   const cancelRun = useWorkbench((state) => state.cancelRun)
+  const setEngine = useWorkbench((state) => state.setEngine)
+  const rustOption = workspace.engines?.find((option) => option.id === 'rust' && option.available)
+  const engine = workspace.engine ?? 'openfoam'
   const selectedItem = selection.kind === 'item' ? selection.itemId : null
   const sections = SECTION_ORDER.map((node) => tutorial.sections.find((section) => section.node === node)).filter((section) => !!section)
   const changed = new Set(workspace.changed)
@@ -113,7 +116,8 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
               <div key={run.id} className="relative">
                 <Row
                   icon={<StatusBlock status={run.status} size={15} />} selected={selected} onClick={() => openRun(run)}
-                  label={<span className="flex items-center gap-2">{run.isReference ? 'Run 1' : run.label}{run.isReference && <Tag>Reference</Tag>}</span>}
+                  title={run.engineLabel ? `Solved with ${run.engineLabel}` : undefined}
+                  label={<span className="flex items-center gap-2">{run.isReference ? 'Run 1' : run.label}{run.isReference && <Tag>Reference</Tag>}{run.engine === 'rust' && <Tag tone="primary">Rust</Tag>}</span>}
                   trailing={(
                     <>
                       {detail && <span className={cn('font-mono text-[11px] text-ink-3', !run.isReference && 'group-hover:hidden')}>{detail}</span>}
@@ -141,11 +145,25 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
       <div className="shrink-0 space-y-2.5 border-t p-4">
         {errors.map((issue) => <Notice key={issue.message} tone="error">{issue.message}</Notice>)}
         {warnings.map((issue) => <Notice key={issue.message} tone="warning">{issue.message}</Notice>)}
+        {rustOption && (
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between">
+              <span className="t-eyebrow">Engine</span>
+              <span className="text-[11.5px] text-ink-3" title={engine === 'rust' ? rustOption.detail : 'Foundation OpenFOAM 13, run in a container.'}>
+                {engine === 'rust' ? 'Our Rust solver' : 'Foundation OpenFOAM'}
+              </span>
+            </div>
+            <Segmented<'openfoam' | 'rust'>
+              label="Engine for the next run" value={engine} onChange={(value) => { if (value !== engine) void setEngine(value) }}
+              options={[{ value: 'openfoam', label: 'OpenFOAM 13' }, { value: 'rust', label: 'Studio engine' }]}
+            />
+          </div>
+        )}
         <Button variant="primary" className="w-full justify-between" disabled={runState.kind !== 'run'} onClick={onRun} title={runState.reason}>
           {runState.kind === 'busy' ? 'Running' : modifications > 0 ? `Run with ${modifications} ${modifications === 1 ? 'change' : 'changes'}` : 'Run simulation'}
           <Play size={14} />
         </Button>
-        {runState.kind !== 'run' && <p className="text-[12px] leading-snug text-ink-3">{runState.kind === 'view' ? 'Change a setting to start a new run. Results for the current settings already exist.' : runState.reason}</p>}
+        {runState.kind !== 'run' && <p className="text-[12px] leading-snug text-ink-3">{runState.kind === 'view' ? (rustOption ? 'Results for these settings on this engine already exist. Change a setting or switch the engine to run again.' : 'Change a setting to start a new run. Results for the current settings already exist.') : runState.reason}</p>}
       </div>
     </nav>
   )

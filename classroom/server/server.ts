@@ -21,9 +21,11 @@ import { BAKE, RunQueue, type JobView } from './queue.js'
 import { ResultStore } from './results.js'
 import { ClassStore, verifyPin, type RunRef, type Student, type Workspace } from './store.js'
 import {
-  changedParams, loadCatalog, renderCase, resolveParams, validateOverride,
-  type RenderedCase, type ResolvedParams, type Tutorial,
+  changedParams, forEngine, loadCatalog, renderCase, resolveParams, validateOverride,
+  type EngineChoice, type RenderedCase, type ResolvedParams, type Tutorial,
 } from './tutorials.js'
+import { engineLabel, engineOptions, rustEngine } from './engines.js'
+import { rustCaseGap } from './pipeline.js'
 
 const config = loadConfig()
 const catalog = loadCatalog(config.tutorialsDir)
@@ -64,6 +66,8 @@ interface RunView {
   isReference: boolean
   createdAt: string | null
   hash: string
+  engine: EngineChoice
+  engineLabel: string
   status: RunStatus
   reason: string | null
   job: JobView | null
@@ -93,21 +97,27 @@ function referenceView(tutorial: Tutorial): RunView {
   const hash = referenceCases.get(tutorial.def.id)!.hash
   return {
     id: 'reference', number: 1, label: 'Reference solution', isReference: true, createdAt: results.read(hash)?.createdAt ?? null,
-    hash, ...describeHash(hash, true), changed: {}, overridden: [],
+    hash, engine: 'openfoam', engineLabel: engineLabel('openfoam'), ...describeHash(hash, true), changed: {}, overridden: [],
   }
 }
 
 function runView(run: RunRef): RunView {
   return {
     id: run.id, number: run.number, label: `Run ${run.number}`, isReference: false, createdAt: run.createdAt,
-    hash: run.hash, ...describeHash(run.hash, false), changed: run.changed, overridden: run.overridden,
+    hash: run.hash, engine: run.engine ?? 'openfoam', engineLabel: engineLabel(run.engine ?? 'openfoam'), ...describeHash(run.hash, false), changed: run.changed, overridden: run.overridden,
   }
+}
+
+/** The engine the workspace has chosen, falling back to OpenFOAM when the Rust engine is not installed. */
+function workspaceEngine(workspace: Workspace): EngineChoice {
+  return workspace.engine === 'rust' && rustEngine ? 'rust' : 'openfoam'
 }
 
 function resolveWorkspace(tutorial: Tutorial, workspace: Workspace): { resolved: ResolvedParams; rendered: RenderedCase | null; renderError: string | null } {
   const resolved = resolveParams(tutorial, workspace.values)
   try {
-    return { resolved, rendered: renderCase(tutorial, resolved, workspace.overrides), renderError: null }
+    const rendered = forEngine(renderCase(tutorial, resolved, workspace.overrides), workspaceEngine(workspace), rustEngine?.build ?? null)
+    return { resolved, rendered, renderError: null }
   } catch (error) {
     return { resolved, rendered: null, renderError: (error as Error).message }
   }
@@ -117,6 +127,8 @@ function workspaceView(student: Student, tutorial: Tutorial, workspace: Workspac
   const { resolved, rendered, renderError } = resolveWorkspace(tutorial, workspace)
   const issues = [...resolved.issues]
   if (renderError) issues.push({ level: 'error', message: renderError })
+  const engineGap = rendered?.engine === 'rust' ? rustCaseGap(rendered) : null
+  if (engineGap) issues.push({ level: 'error', message: `The OpenFOAM Studio engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.` })
   const reference = referenceView(tutorial)
   const runs = [reference, ...workspace.runs.map(runView)]
   const matching = rendered ? runs.find(run => run.hash === rendered.hash) : undefined
@@ -126,6 +138,9 @@ function workspaceView(student: Student, tutorial: Tutorial, workspace: Workspac
     issues,
     changed: Object.keys(changedParams(tutorial, resolved.values)),
     overrides: Object.keys(workspace.overrides),
+    /** Engine the next run uses, and the choices this server offers. */
+    engine: workspaceEngine(workspace),
+    engines: engineOptions(),
     runs,
     /** The run that already holds results for exactly these settings, if any. */
     matchesRun: matching?.id ?? null,
@@ -405,9 +420,13 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
   if (subRoute === 'PUT /workspace') {
     const input = await body(req)
-    const values = input['values']
+    const engine = input['engine']
+    if (engine !== undefined && engine !== 'openfoam' && engine !== 'rust') throw new HttpError(400, 'engine must be "openfoam" or "rust"')
+    if (engine === 'rust' && !rustEngine) throw new HttpError(422, 'The OpenFOAM Studio engine is not installed on this server.')
+    const values = input['values'] ?? (engine !== undefined ? {} : undefined)
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new HttpError(400, 'values must be an object')
     const workspace = store.workspace(student.id, tutorial.def.id)
+    if (engine !== undefined) workspace.engine = engine
     const merged = { ...workspace.values }
     for (const def of tutorial.def.params) {
       const raw = (values as Record<string, unknown>)[def.id]
@@ -474,8 +493,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const blocking = resolved.issues.find(issue => issue.level === 'error')
     if (blocking) throw new HttpError(422, blocking.message)
     if (!rendered) throw new HttpError(422, renderError ?? 'The case could not be generated')
+    const engineGap = rendered.engine === 'rust' ? rustCaseGap(rendered) : null
+    if (engineGap) throw new HttpError(422, `The OpenFOAM Studio engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.`)
     if (rendered.hash === referenceCases.get(tutorial.def.id)!.hash) {
-      throw new HttpError(409, 'These are the reference settings: the Reference solution already shows their results. Change a setting first.')
+      throw new HttpError(409, `These are the reference settings: the Reference solution already shows their results. Change a setting first${rustEngine ? ', or switch the engine to solve them with the OpenFOAM Studio engine' : ''}.`)
     }
     let run = workspace.runs.find(candidate => candidate.hash === rendered.hash)
     if (run) {
@@ -497,7 +518,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (!run) {
       run = {
         id: randomUUID().replace(/-/g, '').slice(0, 10), number: workspace.nextRunNumber++, hash: rendered.hash, createdAt: new Date().toISOString(),
-        changed: changedParams(tutorial, resolved.values), overridden: Object.keys(workspace.overrides),
+        changed: changedParams(tutorial, resolved.values), overridden: Object.keys(workspace.overrides), engine: rendered.engine,
       }
       workspace.runs.push(run)
     } else run.createdAt = new Date().toISOString()
@@ -607,6 +628,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       queue: queue.summary(),
       cache: { entries: cache.length, bytes: cache.reduce((sum, entry) => sum + entry.bytes, 0), maxBytes: config.cacheMaxBytes },
       image: OPENFOAM_IMAGE,
+      engines: engineOptions(),
       tutorials: [...catalog.values()].map(tutorial => {
         const reference = referenceView(tutorial)
         return { id: tutorial.def.id, title: tutorial.def.title, reference: { status: reference.status, reason: reference.reason, durationMs: reference.result?.durationMs ?? null, cells: reference.result?.cells ?? null } }
@@ -760,6 +782,7 @@ server.listen(config.port, config.host, () => {
   console.log(`OpenFOAM Studio Classroom: ${config.className}`)
   console.log(`  listening on http://${config.host}:${config.port}`)
   console.log(`  ${catalog.size} tutorials, ${store.listStudents().length} students, data in ${config.dataDir}`)
+  console.log(rustEngine ? `  Rust engine: foam-engine ${rustEngine.version}, build ${rustEngine.build} (${rustEngine.binary})` : '  Rust engine: not installed (runs use OpenFOAM only)')
   if (!config.classCode) console.warn('  WARNING: OFS_CLASS_CODE is not set: anyone who can reach this server can create an account.')
   if (!config.instructorCode) console.warn('  Instructor overview is disabled (set OFS_INSTRUCTOR_CODE to enable it).')
   void prepareCompute()

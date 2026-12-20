@@ -37,6 +37,19 @@ Parameters:
   TimeZone:
     Type: String
     Default: Asia/Kolkata
+  EngineBucket:
+    Type: String
+    Default: ''
+    Description: >-
+      Private S3 bucket holding the Rust engine binary (built from the private
+      solver repo, never in this public repo). Empty = OpenFOAM only.
+  EngineKey:
+    Type: String
+    Default: ''
+    Description: Object key of the engine binary in EngineBucket.
+
+Conditions:
+  HasEngine: !Not [!Equals [!Ref EngineBucket, '']]
 
 Resources:
   InstanceRole:
@@ -59,6 +72,12 @@ Resources:
               - Effect: Allow
                 Action: ssm:GetParameters
                 Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParamPrefix}/*
+              - !If
+                - HasEngine
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource: !Sub arn:aws:s3:::${EngineBucket}/${EngineKey}
+                - !Ref AWS::NoValue
 
   InstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -139,6 +158,11 @@ Resources:
             if [ -n "${RepoRef}" ]; then
               git -C /opt/ofs fetch --depth 1 origin "${RepoRef}"
               git -C /opt/ofs checkout --detach FETCH_HEAD
+            fi
+            # Optional Rust engine: a private binary, copied into the build context.
+            if [ -n "${EngineBucket}" ]; then
+              aws s3 cp --region ${AWS::Region} "s3://${EngineBucket}/${EngineKey}" /opt/ofs/classroom/engine/foam-engine
+              chmod 755 /opt/ofs/classroom/engine/foam-engine
             fi
             docker build -f /opt/ofs/classroom/Dockerfile -t ofs-classroom /opt/ofs
 

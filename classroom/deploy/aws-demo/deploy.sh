@@ -4,6 +4,11 @@
 #   bash classroom/deploy/aws-demo/deploy.sh            # create or update the stack
 #   bash classroom/deploy/aws-demo/deploy.sh --secrets  # also (re)write the SSM secrets
 #
+# Optional Rust engine: OFS_ENGINE_BINARY=/path/to/foam-engine (a Linux x86-64
+# bookworm build, see classroom/engine/README.md) uploads it to a private S3
+# bucket in this account and turns the engine choice on. Without it the stack
+# keeps whatever engine it had (or none).
+#
 # Needs: aws CLI signed in (aws login), cloudflared signed in (~/.cloudflared/cert.pem),
 # and classroom/.env (class + instructor codes, created by host-mac.sh).
 # The server builds RepoBranch from GitHub, so push classroom changes first.
@@ -60,10 +65,29 @@ BRANCH="${OFS_DEMO_BRANCH:-claude/lucid-dirac-c6a6ct}"
 REF="$(git ls-remote https://github.com/PKrunal26/openfoam-studio.git "refs/heads/$BRANCH" | cut -f1)"
 [ -n "$REF" ] || fail "branch $BRANCH not found on GitHub (push it first)"
 
+ENGINE_ARGS=()
+if [ -n "${OFS_ENGINE_BINARY:-}" ]; then
+  [ -f "$OFS_ENGINE_BINARY" ] || fail "OFS_ENGINE_BINARY $OFS_ENGINE_BINARY not found"
+  ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+  BUCKET="ofs-demo-engine-$ACCOUNT-$REGION"
+  if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+    echo "Creating private bucket $BUCKET for the engine binary..."
+    aws s3api create-bucket --region "$REGION" --bucket "$BUCKET" \
+      --create-bucket-configuration LocationConstraint="$REGION" >/dev/null
+    aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
+      BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  fi
+  SUM="$( (sha256sum "$OFS_ENGINE_BINARY" 2>/dev/null || shasum -a 256 "$OFS_ENGINE_BINARY") | cut -c1-12)"
+  KEY="foam-engine/$SUM"
+  aws s3 cp --region "$REGION" "$OFS_ENGINE_BINARY" "s3://$BUCKET/$KEY" >/dev/null
+  echo "Engine binary uploaded to s3://$BUCKET/$KEY"
+  ENGINE_ARGS=(EngineBucket="$BUCKET" EngineKey="$KEY")
+fi
+
 echo "Deploying stack $STACK (VPC $VPC, subnets $SUBNETS, $BRANCH @ ${REF:0:9})..."
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --template-file "$HERE/template.yaml" --capabilities CAPABILITY_IAM \
-  --parameter-overrides VpcId="$VPC" SubnetIds="$SUBNETS" RepoBranch="$BRANCH" RepoRef="$REF" \
+  --parameter-overrides VpcId="$VPC" SubnetIds="$SUBNETS" RepoBranch="$BRANCH" RepoRef="$REF" ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} \
   --tags project=ofs-demo
 
 GROUP="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \

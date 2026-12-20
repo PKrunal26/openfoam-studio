@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { api, ApiError, isActive, type SessionInfo, type TutorialDef, type Value, type WorkspaceView } from './api'
+import { api, ApiError, isActive, type EngineChoice, type SessionInfo, type TutorialDef, type Value, type WorkspaceView } from './api'
 
 // ── Session ──────────────────────────────────────────────────────────────────
 
@@ -113,6 +113,8 @@ interface WorkbenchState {
   unload: () => void
   select: (selection: Selection) => void
   setValue: (paramId: string, value: Value) => Promise<void>
+  /** Which engine the next run uses (OpenFOAM 13 or the OpenFOAM Studio engine). */
+  setEngine: (engine: EngineChoice) => Promise<void>
   resetAll: () => Promise<void>
   resetParams: (paramIds: string[]) => Promise<void>
   startRun: () => Promise<void>
@@ -207,6 +209,12 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     } catch (error) {
       set((state) => ({ saving: false, fieldErrors: { ...state.fieldErrors, [paramId]: (error as Error).message } }))
     }
+  },
+
+  setEngine: async (engine) => {
+    const { tutorialId } = get()
+    if (!tutorialId) return
+    try { set({ workspace: await api.setEngine(tutorialId, engine) }) } catch (error) { report(error) }
   },
 
   resetAll: async () => {

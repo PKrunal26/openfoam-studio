@@ -38,3 +38,5 @@ classroom/.env
 
 # Downloaded by scripts/fetch-vtk-wasm.mjs
 classroom/web/public/vtk-wasm/
+classroom/engine/*
+!classroom/engine/README.md

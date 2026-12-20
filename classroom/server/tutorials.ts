@@ -250,7 +250,12 @@ export function validateOverride(tutorial: Tutorial, relPath: string, content: s
   return normalized
 }
 
+/** Which solver runs a case: OpenFOAM 13 in Docker, or the OpenFOAM Studio Rust engine. */
+export type EngineChoice = 'openfoam' | 'rust'
+
 export interface RenderedCase {
+  /** OpenFOAM unless switched with forEngine(). */
+  engine: EngineChoice
   files: Map<string, string>
   /** Surface geometry to write beside the rendered dictionaries, unchanged. */
   assets: Map<string, Buffer>
@@ -285,7 +290,7 @@ export function renderCase(
   // Geometry is part of the case, so a changed surface makes a new result.
   for (const [relPath, data] of tutorial.assets) hash.update(relPath).update('\0').update(data).update('\0')
   return {
-    files, assets: tutorial.assets,
+    engine: 'openfoam', files, assets: tutorial.assets,
     hash: hash.digest('hex').slice(0, 40), endTime: evaluateNumber(tutorial.def.run.endTime, scope),
   }
 }
@@ -392,4 +397,16 @@ export function loadCatalog(tutorialsDir: string): Map<string, Tutorial> {
   loaded.sort((a, b) => a.def.order - b.def.order || a.def.id.localeCompare(b.def.id))
   for (const tutorial of loaded) catalog.set(tutorial.def.id, tutorial)
   return catalog
+}
+
+/**
+ * The same case for another engine. OpenFOAM keeps the case's own hash, so
+ * every stored OpenFOAM result stays valid; an engine run gets its own hash,
+ * tied to the exact engine build, so both results can sit side by side.
+ */
+export function forEngine(rendered: RenderedCase, engine: EngineChoice, engineBuild: string | null): RenderedCase {
+  if (engine === 'openfoam') return { ...rendered, engine }
+  if (!engineBuild) throw new Error('The Rust engine is not installed on this server')
+  const hash = createHash('sha256').update(`${rendered.hash}\0engine:${engine}:${engineBuild}`).digest('hex').slice(0, 40)
+  return { ...rendered, engine, hash }
 }

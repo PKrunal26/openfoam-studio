@@ -69,7 +69,7 @@ function RunHeader({ run, view }: { run: RunView; view: RunViewKind }) {
         <p className="t-mono hidden items-center gap-4 pr-5 text-[11.5px] whitespace-nowrap text-ink-3 @4xl:flex">
           <span>{run.result.cells?.toLocaleString() ?? '–'} cells</span>
           {run.result.finalTime != null && <span>{steady ? `${formatNumber(run.result.finalTime, 6)} iterations` : `t = ${formatNumber(run.result.finalTime, 5)} s`}</span>}
-          <span>solved in {formatDuration(run.result.durationMs)}</span>
+          <span>solved in {formatDuration(run.result.durationMs)}{run.engine === 'rust' ? ' on the Studio engine' : ''}</span>
         </p>
       )}
     </div>

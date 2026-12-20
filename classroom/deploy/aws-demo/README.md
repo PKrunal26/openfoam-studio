@@ -28,6 +28,19 @@ IPv4 only while running (≈ $3). Worker and tunnel are on Cloudflare's free pla
 5. `npx wrangler logout`: the Wrangler login can change any Cloudflare setting,
    billing included; it is only needed again for the next Worker deploy.
 
+## Rust engine (optional)
+
+Students can pick the OpenFOAM Studio engine instead of OpenFOAM 13 for a run
+(see `classroom/engine/README.md`). The engine binary comes from the private
+solver repo, so it never goes through GitHub: build it for Debian bookworm, then
+
+    OFS_ENGINE_BINARY=/path/to/foam-engine bash classroom/deploy/aws-demo/deploy.sh
+
+uploads it to a private bucket `ofs-demo-engine-<account>-ap-south-1` (pennies
+a month) and lets the server copy it into its image at boot. The instance role
+can read only that one object. Without the variable the stack keeps its current
+setting; an empty `EngineBucket` means OpenFOAM only.
+
 ## Security
 
 - Inbound: none. No security-group rules, no SSH key; shell via Session Manager.

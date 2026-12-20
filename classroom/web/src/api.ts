@@ -99,6 +99,9 @@ export interface RunView {
   isReference: boolean
   createdAt: string | null
   hash: string
+  /** Absent from older servers and the static preview: those runs are OpenFOAM. */
+  engine?: EngineChoice
+  engineLabel?: string
   status: RunStatus
   reason: string | null
   job: JobView | null
@@ -109,7 +112,13 @@ export interface RunView {
 
 export interface Issue { level: 'error' | 'warning'; message: string; param?: string }
 
+export type EngineChoice = 'openfoam' | 'rust'
+export interface EngineOption { id: EngineChoice; label: string; detail: string; available: boolean }
+
 export interface WorkspaceView {
+  /** Engine the next run uses; absent from older servers (OpenFOAM only). */
+  engine?: EngineChoice
+  engines?: EngineOption[]
   values: Record<string, Value>
   derived: Record<string, number>
   issues: Issue[]
@@ -172,6 +181,7 @@ export interface LogChunk { lines: string[]; start?: number; next: number; done:
 export interface AdminOverview {
   className: string
   image: string
+  engines?: EngineOption[]
   queue: { running: number; queued: number; slots: number; online: boolean; jobs: (JobView & { requesters: string[] })[] }
   cache: { entries: number; bytes: number; maxBytes: number }
   tutorials: { id: string; title: string; reference: { status: RunStatus; reason: string | null; durationMs: number | null; cells: number | null } }[]
@@ -263,6 +273,7 @@ export const api = {
   tutorial: (id: string) => request<{ tutorial: TutorialDef; guide: string; workspace: WorkspaceView }>('GET', t(id)),
   workspace: (id: string) => request<WorkspaceView>('GET', `${t(id)}/workspace`),
   setValues: (id: string, values: Record<string, Value>) => request<WorkspaceView>('PUT', `${t(id)}/workspace`, { values }),
+  setEngine: (id: string, engine: EngineChoice) => request<WorkspaceView>('PUT', `${t(id)}/workspace`, { engine }),
   resetWorkspace: (id: string) => request<WorkspaceView>('POST', `${t(id)}/workspace/reset`),
   files: (id: string) => request<{ files: CaseFile[] }>('GET', `${t(id)}/files`),
   saveFile: (id: string, path: string, content: string) => request<WorkspaceView>('PUT', `${t(id)}/files`, { path, content }),

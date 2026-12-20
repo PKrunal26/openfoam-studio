@@ -12,6 +12,12 @@
  * Every command goes through core/docker/CommandRunner (allowlist, no network,
  * read-only rootfs, memory/CPU/pid limits). Raw OpenFOAM time directories are
  * discarded after export so a result costs megabytes, not hundreds of them.
+ *
+ * A case rendered for the Rust engine (forEngine) runs the same stages with
+ * the bundled foam-engine executable instead: the case is translated from
+ * Foundation to ESI dictionaries, checked by the engine before anything runs,
+ * and refused with a plain reason when it needs something the engine does not
+ * have yet (snappyHexMesh, the compressible `fluid` module, function objects).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -22,9 +28,12 @@ import { hasFatalSolverLog } from '../../core/run/logSafety.js'
 import { atomicWrite } from '../../core/project/files.js'
 import { extractFatalMessage, parseCellCount, parseConvergence, parseDatTable, parseTimeLine, thinIndices, type MonitorData } from './logParse.js'
 import { streamlineSpec, tracksJson, tracksRelPath, type StreamlineSeed } from './derived.js'
-import type { RenderedCase, Tutorial } from './tutorials.js'
+import type { EngineChoice, RenderedCase, Tutorial } from './tutorials.js'
+import { createRustExecutor, rustPreflight } from '../../core/engine/rustEngine.js'
+import { translateFoundationCase } from '../../core/engine/foundationToEsi.js'
+import { rustEngine } from './engines.js'
 
-export type StageName = 'mesh' | 'initialise' | 'solve' | 'export'
+export type StageName = 'setup' | 'mesh' | 'initialise' | 'solve' | 'export'
 
 export interface StageRecord { name: string; exitCode: number; ms: number }
 
@@ -37,6 +46,8 @@ export interface RunResult {
   failedStage?: string
   createdAt: string
   durationMs: number
+  /** Absent on results stored before the engine choice existed: those are OpenFOAM. */
+  engine?: EngineChoice
   image: string
   stages: StageRecord[]
   cells: number | null
@@ -219,6 +230,9 @@ export async function runPipeline(options: {
     hooks?.onLine?.(line)
   }
   const user = containerUser()
+  const engine: EngineChoice = rendered.engine ?? 'openfoam'
+  if (engine === 'rust' && !rustEngine) throw new PipelineInterrupted('error', 'The Rust engine is not installed on this server')
+  const rust = engine === 'rust' ? createRustExecutor({ binary: rustEngine!.binary }) : null
 
   /** Returns the exit code and that stage's own output. */
   const stage = async (name: string, command: string, args: string[], onLine?: (line: string) => void, stageOptions?: { quiet?: boolean }) => {
@@ -228,11 +242,14 @@ export async function runPipeline(options: {
     // Workers that run alongside each other hold their output until they are
     // done, so the log reads as blocks instead of three streams interleaved.
     if (!stageOptions?.quiet) emit(header)
-    const exitCode = await runDockerCommand(docker, {
-      command, args: ['-case', CASE_MOUNT, ...args.filter(a => a !== '-case' && a !== CASE_MOUNT)], caseDir, signal,
-      timeoutMs: tutorial.def.run.maxWallSeconds * 1000 + 30_000, jobId: options.jobId, ...(user ? { user } : {}),
-      onLine: line => { own.push(line); if (!stageOptions?.quiet) emit(line); onLine?.(line) },
-    })
+    const lineSink = (line: string) => { own.push(line); if (!stageOptions?.quiet) emit(line); onLine?.(line) }
+    const exitCode = rust
+      ? await rust({ command, args, caseDir, signal, onLine: lineSink })
+      : await runDockerCommand(docker, {
+        command, args: ['-case', CASE_MOUNT, ...args.filter(a => a !== '-case' && a !== CASE_MOUNT)], caseDir, signal,
+        timeoutMs: tutorial.def.run.maxWallSeconds * 1000 + 30_000, jobId: options.jobId, ...(user ? { user } : {}),
+        onLine: lineSink,
+      })
     if (stageOptions?.quiet) { emit(header); for (const line of own) emit(line) }
     stages.push({ name, exitCode, ms: Date.now() - t0 })
     return { exitCode, text: own.join('\n') }
@@ -280,7 +297,7 @@ export async function runPipeline(options: {
 
   const base: Omit<RunResult, 'status'> = {
     hash: rendered.hash, tutorialId: tutorial.def.id, createdAt: new Date().toISOString(), durationMs: 0,
-    image: OPENFOAM_IMAGE, stages, cells: null, finalTime: null, converged: false, vtkBytes: 0,
+    engine, image: rust ? `foam-engine ${rustEngine!.version} (build ${rustEngine!.build})` : OPENFOAM_IMAGE, stages, cells: null, finalTime: null, converged: false, vtkBytes: 0,
   }
   const finish = (result: RunResult): RunResult => {
     result.durationMs = Date.now() - started
@@ -321,6 +338,11 @@ export async function runPipeline(options: {
     finish({ ...base, status: 'failed', failedStage, reason })
 
   try {
+    if (rust) {
+      hooks?.onStage?.('setup')
+      const refusal = prepareRustCase(caseDir, rendered, emit)
+      if (refusal) return failed('setup', refusal)
+    }
     hooks?.onStage?.('mesh')
     const mesh = await stage('Mesh generation', 'blockMesh', [])
     if (mesh.exitCode !== 0) {
@@ -370,6 +392,9 @@ export async function runPipeline(options: {
         ?? (solve.exitCode !== 0 ? `The solver stopped with exit code ${solve.exitCode}.` : 'The solver did not finish cleanly.'))
     }
     base.converged = /solution converged in/i.test(solve.text)
+    if (rust && tutorial.def.monitors?.length) {
+      emit(`\nNo ${tutorial.def.monitors.map(monitor => monitor.title.toLowerCase()).join(' or ')} plot for this run: it comes from OpenFOAM function objects, which the OpenFOAM Studio engine does not run yet. The flow solution itself is complete.`)
+    }
 
     hooks?.onStage?.('export')
     const skipInitial = tutorial.def.run.steady || tutorial.def.run.skipInitial === true
@@ -391,7 +416,8 @@ export async function runPipeline(options: {
       const failedWorker = results.find(result => result.exitCode !== 0)
       exported = failedWorker ?? { exitCode: 0, text: results.map(result => result.text).join('\n') }
     } else {
-      const only = selected.length < times.length ? selected : null
+      // The engine exports every time directory unless told which, the initial one included.
+      const only = rust || selected.length < times.length ? selected : null
       exported = await stage('Result export', 'foamToVTK', exportArgs(only))
     }
     if (exported.exitCode !== 0 || !fs.existsSync(path.join(caseDir, 'VTK'))) {
@@ -399,7 +425,8 @@ export async function runPipeline(options: {
     }
 
     const seed = tutorial.def.results.streamlines
-    if (seed) {
+    if (seed && rust) emit('\nStreamlines are traced in the browser for runs on the OpenFOAM Studio engine.')
+    if (seed && !rust) {
       try { await traceStreamlines(seed, selected) }
       catch (error) {
         if (signal.aborted) throw error
@@ -423,4 +450,73 @@ export async function runPipeline(options: {
     clearInterval(sizeGuard)
     fs.rmSync(workDir, { recursive: true, force: true })
   }
+}
+
+/** Pipeline commands a case needs, in OpenFOAM's names (what rustPreflight checks). */
+function commandsFor(rendered: RenderedCase): string[] {
+  const commands = ['blockMesh']
+  if (rendered.files.has('system/snappyHexMeshDict')) {
+    if (rendered.files.has('system/surfaceFeaturesDict')) commands.push('surfaceFeatures')
+    commands.push('snappyHexMesh')
+  }
+  commands.push('checkMesh')
+  if (rendered.files.has('system/setFieldsDict')) commands.push('setFields')
+  commands.push('foamRun', 'foamToVTK')
+  return commands
+}
+
+/**
+ * What in a case the engine cannot do yet, read from the rendered files alone
+ * (no engine process), or null. The form shows this as soon as a student picks
+ * the engine, so a case it cannot run never costs them a run.
+ */
+export function rustCaseGap(rendered: RenderedCase): string | null {
+  const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  const control = strip(rendered.files.get('system/controlDict') ?? '')
+  const module = /^\s*solver\s+(\w+)\s*;/m.exec(control)?.[1]
+  if (module === 'fluid' || module === 'multicomponentFluid') return 'it uses OpenFOAM\'s compressible heat-transfer solver (the "fluid" module), and the engine has no compressible solver yet'
+  if (module && module !== 'incompressibleFluid' && module !== 'incompressibleVoF') return `it uses the OpenFOAM solver module "${module}", which the engine does not have yet`
+  if (rendered.files.has('system/snappyHexMeshDict')) return 'it meshes around surface geometry with snappyHexMesh, and the engine only builds blockMesh meshes so far'
+  const edges = /\bedges\s*\(([\s\S]*?)\)\s*;/.exec(strip(rendered.files.get('system/blockMeshDict') ?? ''))?.[1] ?? ''
+  if (/\b(arc|spline|polyLine|BSpline|projectCurve)\b/.test(edges)) return 'its mesh has curved block edges (arcs), and the engine\'s mesher only builds straight-edged blocks so far'
+  return null
+}
+
+/** Student-facing reason a case cannot run on the engine. */
+function rustRefusal(reason: string): string {
+  return `The OpenFOAM Studio engine can't run this case yet: ${reason.trim().replace(/\.$/, '')}. Nothing was run. Switch the engine to OpenFOAM 13 to run it.`
+}
+
+/**
+ * Translate the work copy from Foundation (OpenFOAM 13) to the ESI dictionaries
+ * the engine reads, then ask the engine whether it can run every stage.
+ * Returns the refusal, or null when the case is good to go.
+ */
+function prepareRustCase(caseDir: string, rendered: RenderedCase, emit: (line: string) => void): string | null {
+  emit('\n──── Engine setup ────')
+  try {
+    const translation = translateFoundationCase(caseDir)
+    if (translation.translated) for (const note of translation.notes) emit(note)
+  } catch (error) {
+    const message = (error as Error).message
+    emit(message)
+    if (/solver module fluid\b/.test(message)) {
+      return rustRefusal('it uses OpenFOAM\'s compressible heat-transfer solver (the "fluid" module), and the engine has no compressible solver yet')
+    }
+    return rustRefusal(message)
+  }
+  const known = rustCaseGap(rendered)
+  if (known) return rustRefusal(known)
+  // The engine reads the files it is given; make them readable whatever the uid.
+  openPermissions(caseDir)
+  const check = rustPreflight(rustEngine!.binary, caseDir, commandsFor(rendered))
+  if (!check.ok) {
+    emit(check.reason)
+    const reason = /snappyHexMesh|surfaceFeatures/.test(check.reason)
+      ? 'it meshes around surface geometry with snappyHexMesh, and the engine only builds blockMesh meshes so far'
+      : check.reason
+    return rustRefusal(reason)
+  }
+  emit(`foam-engine ${rustEngine!.version} (build ${rustEngine!.build}) accepted the case.`)
+  return null
 }

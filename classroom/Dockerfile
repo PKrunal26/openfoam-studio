@@ -24,6 +24,8 @@ RUN printf '{"name":"ofs-classroom","private":true,"type":"module","dependencies
 COPY --from=build /src/classroom/dist ./classroom/dist
 COPY --from=build /src/classroom/web/dist ./classroom/web/dist
 COPY classroom/tutorials ./classroom/tutorials
+# Optional Rust engine (see classroom/engine/README.md); only the README when absent.
+COPY classroom/engine ./classroom/engine
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.OFS_CLASSROOM_PORT||8080)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
