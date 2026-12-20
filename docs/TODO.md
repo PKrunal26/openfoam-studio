@@ -15,6 +15,7 @@
 - `pending` · Bundle the engine in CI release builds (workflows cannot reach the private solver repo yet)
 - `in-progress` · Windows build of the engine + installer (P8 cross-built 2026-12-19; not yet run on Windows)
 - `pending` · Engine: prghTotalPressure BC and VoF `interfaceCompression` scheme so OpenFOAM 13 dam breaks run as written; kEpsilon; interFoam/buoyant RAS
+- `pending` · OpenFOAM 13 dam break: `inletValue $internalField` breaks after setFields (resolve the macro before setFields, or in the engine); until then it fails with "foamRun failed"
 - `pending` · Universal (x86_64) Mac binary; signing/notarization covers the engine too
 - `done` · Engine runs setFields + interFoam (dam break), laminar pimpleFoam, simpleFoam kOmegaSST
 - `pending` · Foundation `incompressibleVoF` cases (AI-written dam breaks) need a Foundation→ESI translation like incompressibleFluid has

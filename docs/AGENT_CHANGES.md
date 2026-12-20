@@ -1278,3 +1278,19 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
 - Built `OpenFOAM-Studio-Preview-P9-arm64.dmg` and `-Setup-x64.exe` from 350d5ba with the
   updated engine; installed the DMG and ran cavity, dam break and the new-solver cases.
   Details in `docs/releases/2026-12-19-preview-p9.md`. No code changes.
+
+## 2026-12-20 — One copy of the engine connection files for the app and the classroom
+
+- `core/engine/{rustEngine,foundationToEsi}.ts` taken from the classroom branch
+  (`claude/lucid-dirac-c6a6ct` @ 73346e8), whose copies had moved ahead of the app's:
+  multi-time VTK export, OpenFOAM 13 VoF interface-compression settings mapped to ESI
+  (`cAlpha`, `nAlphaCorr`, …), setFieldsDict translation, `prghTotalPressure` →
+  `totalPressure` on p_rgh, and `application foamRun` dropped. `engine.ts` was already equal.
+  The files are now byte-identical on both branches.
+- Verification: app unit 547/547, tsc clean; classroom branch unit 404/404 and classroom
+  typecheck clean; through the headless app on the current engine, cavity, app dam break
+  (with and without function objects), transient laminar and kOmegaSST cavities, pitzDaily
+  SST and one case per new solver all succeed with unchanged times.
+- Known gap: the OpenFOAM 13 dam break as shipped now gets past translation but fails in the
+  engine: `inletValue $internalField` expands to the whole field after setFields. The run
+  shows "foamRun failed" instead of a plain refusal.

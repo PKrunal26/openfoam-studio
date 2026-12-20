@@ -43,7 +43,10 @@ export function rustCommandFor(command: string, args: string[], caseDir: string)
   if (command === 'foamToVTK') {
     const at = args.indexOf('-fields')
     const fields = at >= 0 ? (args[at + 1] ?? '').replace(/[()]/g, ' ').trim().split(/[\s,]+/).filter(Boolean) : []
-    return fields.length ? ['vtk', ...base, '-fields', fields.join(',')] : ['vtk', ...base]
+    // foamToVTK takes `-time a,b,c`; the engine takes one `-time` per directory.
+    const timeAt = args.indexOf('-time')
+    const times = timeAt >= 0 ? (args[timeAt + 1] ?? '').split(',').map(t => t.trim()).filter(Boolean).flatMap(t => ['-time', t]) : []
+    return [...(fields.length ? ['vtk', ...base, '-fields', fields.join(',')] : ['vtk', ...base]), ...times]
   }
   throw new Error(`${command} is not available in the built-in engine yet. It runs blockMesh meshes with icoFoam, simpleFoam and pimpleFoam (laminar or kOmegaSST), laminar interFoam, scalarTransportFoam, potentialFoam and laminar buoyantBoussinesqPimpleFoam, plus setFields.`)
 }
