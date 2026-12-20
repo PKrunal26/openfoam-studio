@@ -32,7 +32,7 @@ Results tab: own legacy-VTK parser + engine in renderer/lib/vtk/ — React compo
 `npm run build:mac`     Package macOS app to dist/
 `npm run build:win`     Package Windows app to dist/
 `scripts/share-demo.sh` Serve the local app to a remote viewer: Cloudflare tunnel + Basic-auth gate (`demo/publicProxy.ts`, needs `OFS_DEMO_PASSWORD`); demo-only, never packaged
-`scripts/blender/`      Offline Blender render pipelines (`steady/` streamlines+volume+surface, `vof/` free surface); dev-only, never packaged, not a runtime dependency
+`scripts/blender/`      Offline Blender render pipelines (`steady/` streamlines, volume, surface, 2D field+tracers; `vof/` free surface); dev-only, never packaged
 Releases: CI builds both installers on push to main (.github/workflows/build-mac.yml →
 tag `mac-latest`, build-windows.yml → tag `windows-latest`). Packaged app needs no
 system Node — Electron's own Node runs the pre-bundled demo/server.compiled.js.
@@ -76,12 +76,8 @@ npm run test:postprocess # Results-tab VTK parser/surface/series unit tests (~1 
 npm run test:unit      # All of tests/unit (agent + postprocess + paths + health + renderer), ~2 sec
 
 ## Stage 0 success definition
-All 5 tests pass:
-- Docker is running and image exists
-- Container starts and responds
-- blockMesh runs on tutorial cavity case (exit 0)
-- foamRun exits 0 (no FOAM FATAL ERROR)
-- Log files are readable from host via volume mount
+All 5 tests pass: Docker is running and image exists; container starts and responds; blockMesh runs on
+tutorial cavity case (exit 0); foamRun exits 0 (no FOAM FATAL ERROR); log files readable from host via volume mount
 
 ## Feature tracking
 Feature PRDs: docs/features/F01–F05

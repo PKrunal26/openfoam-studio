@@ -35,7 +35,7 @@ def main():
 
     blib.clear_scene()
     rx, ry = (int(v) for v in kw.get("res", "1920x1080").split("x"))
-    blib.setup_cycles(samples=int(kw.get("samples", 128)), res=(rx, ry),
+    blib.setup_render(engine=kw.get("engine", "cycles"), samples=int(kw.get("samples", 128)), res=(rx, ry),
                       view_transform=kw.get("vt", "Standard"), max_bounces=6)
     blib.studio_world()
 
@@ -103,6 +103,13 @@ def main():
     nt.links.new(mx.outputs["Shader"], cut.inputs[2])
     nt.links.new(cut.outputs["Shader"], out.inputs["Surface"])
     ob.data.materials.append(m)
+    # Eevee rasterises one shadow map per light.  A 32-line tube bundle is
+    # ~1 M thin triangles and the shadow pass alone measured 4.3 s of a
+    # 4.95 s frame -- for shadows that are nearly invisible, because the
+    # tubes are emissive over a dark ground.  Cycles pays nothing extra for
+    # the same shadows, so this is an Eevee-only exclusion.
+    if kw.get("tubeshadow", "0" if blib.is_eevee() else "1") == "0":
+        ob.visible_shadow = False
 
     # ---- case geometry
     body_mat, p = blib.principled("Body", base=tuple(float(x) for x in kw.get("body","0.45,0.45,0.47").split(",")), rough=0.6)

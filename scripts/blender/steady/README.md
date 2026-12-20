@@ -13,6 +13,21 @@ below is the state *after* acting on it. Section "What the review changed" at
 the end records what it caught, including one real bug, and the two claims that
 measurement did not support.
 
+## Deliverables
+
+| File | What it is |
+|---|---|
+| `out/01_streamlines_windAroundBuildings.png` | shot 1 still, 1920×1080 |
+| `out/01_streamlines_buildon.mp4` | shot 1, 72-frame build-on |
+| `out/02_volume_T_hotRoom.png` | shot 2 still, clipped scale with the clipping declared |
+| `out/02_volume_T_orbit.mp4` | shot 2, 48-frame orbit |
+| `out/02b_volume_T_hotRoom_fullrange.png` | shot 2 companion: full unclipped range, for the range-vs-transfer argument |
+| `out/03_surface_Cp_windAroundBuildings.png` | shot 3 still, 1920×1080 |
+| `out/03_surface_Cp_turntable.mp4` | shot 3, 48-frame turntable |
+| `out/05_volume_k_wake.png` | the hard volume case, turbulent wake |
+| `out/diag_cp_208.png`, `out/diag_cp_243.png` | raw mapped Cp, the two camera angles that were compared |
+| `out/scratch/` | superseded iterations, kept only so the pass counts below can be checked |
+
 ## Files
 
 | File | What it does |
@@ -65,9 +80,10 @@ colourblind viewers.
 
 **Honest assessment.** Export 9.4 s end to end (1.6 s to parse 53 MB of ASCII
 VTK, 1.6 s occupancy, 3.0 s resample, ~3 s integration), output 330 KB.
-Render 29 s at 1920×1080 / 256 samples; the 72-frame build-on ~7 min at
-1280×720 / 48 samples. Hand art-direction: **eight passes**, nearly all framing
-and seed placement.
+Render 29 s at 1920×1080 / 256 samples; the 72-frame build-on 5 min 46 s at
+1280×720 / 48 samples. Hand art-direction: **10 look passes**, nearly all
+framing and seed placement — the single most expensive thing in the shot, and
+the least transferable.
 
 Driven from a button I would call this safe *given one written rule*: seed a
 rake over the bounding box of the wall patches, add a lattice in the wake behind
@@ -107,10 +123,13 @@ hard case `out/05_volume_k_wake.png`
 T resampled to a 126×64×126 OpenVDB `FloatGrid`, Principled Volume, magma ramp.
 
 **Honest assessment.** Export 0.8 s, 4.9 MB. Render 44 s at 1920×1080 / 192
-samples. The *mechanics* are the easiest of the three, exactly as predicted —
-no topology, no surfacing, one `bpy.ops.object.volume_import` call. The
-*calibration* is the hardest thing in the session, and it was the only genuine
-blocker to automation until it was measured.
+samples; the 48-frame orbit 7 min 23 s. Hand art-direction: **11 look passes**
+on this shot and 7 more on the turbulent-wake companion — the most of the
+three, and all of them calibration rather than composition. The *mechanics* are
+the easiest of the three, exactly as predicted — no topology, no surfacing, one
+`bpy.ops.object.volume_import` call. The *calibration* is the hardest thing in
+the session, and it was the only genuine blocker to automation until it was
+measured.
 
 ### Blackbody is wrong for this kind of CFD and is no longer the default
 
@@ -173,7 +192,7 @@ The reviewer's alternative was to keep the full range and put a non-linear
 transfer on the ramp instead of clipping. I built that — `blender_volume.py`
 has `--transfer` (shapes colour and emission) and `--dtransfer` (shapes
 density), applied through the shader so the numbers on the bar stay factual —
-and rendered it: `out/02c.png`, full range 300.07 … 303.52 K, no clipping.
+and rendered it: `out/02b_volume_T_hotRoom_fullrange.png`, full range 300.07 … 303.52 K, no clipping.
 
 It does make the plume temperature readable. It also **loses the
 stratification**, which is the thing an HVAC reader is there for. The reason is
@@ -208,8 +227,9 @@ ramp on the physical range −1 … +1.
 
 **Honest assessment.** Export: **none**. Blender reads the patch VTK directly in
 0.2 s — `foamToVTK` already writes every boundary patch as its own POLYDATA file
-with the field on it. Render 28 s at 1920×1080 / 256 samples. Hand
-art-direction: **four passes**, all of them colour scale and camera. This is the
+with the field on it. Render 28 s at 1920×1080 / 256 samples; the 48-frame
+turntable 3 min 21 s. Hand art-direction: **6 look passes**, all of them colour
+scale and camera, and both decisions turned out to be computable. This is the
 one I would ship first and the one I trust most unattended.
 
 Two rules it needs, neither of which is a generic percentile:
@@ -266,6 +286,116 @@ one legend layout (`blib.studio_world()`, `blib.ground_plane()`,
 magnitudes, diverging-and-symmetric for signed fields.** The shared treatment is
 not cosmetic — it is what makes the thing automatable at all.
 
+## Animations
+
+All three carry the full final treatment, legend included. An animation without
+a scale is worse than a still without one: it is the artefact most likely to be
+shown on its own. The legend is parented to the camera, so it holds its place
+and stays legible through an orbit or a turntable without any per-frame work.
+
+| | frames | resolution / samples | per frame | total |
+|---|---|---|---|---|
+| Streamline build-on | 72 | 1280×720 / 48 | 4.8 s | 5 min 46 s |
+| Cp turntable | 48 | 1024×576 / 48 | 4.2 s | 3 min 21 s |
+| T orbit | 48 | 1024×576 / 64 | 9.2 s | 7 min 23 s |
+
+A volume costs roughly 2× a surface at the same settings. For the
+automatability judgement: a 5-second 24 fps clip of any of these is 3–20 minutes
+of GPU on one M4, unattended, with no per-frame decisions.
+
+### The operational cost, which the timing table hides
+
+"3–20 minutes of unattended GPU" is only true if nobody needs the machine.
+Measured during this session:
+
+- **One render at a time.** Three Blender processes on one GPU serialise
+  against each other: the wall clock is the same as running them in sequence,
+  but the machine becomes unusable for the person sitting at it. Load average
+  hit 9.
+- **Killing the shell does not kill Blender.** Blender outlives the shell that
+  launched it and reparents to `launchd`, still at full speed. Two orphans
+  survived here. `pkill -f blender_streamlines.py`, then confirm with
+  `pgrep -f MacOS/Blender`, before relaunching into the same frame directory —
+  two processes racing on the same filenames will silently mix frames from two
+  runs into one video.
+- A `pkill` pattern that does not match is indistinguishable from a successful
+  kill. Mine was `blender.*blender_streamlines`, and the only lowercase
+  "blender" in `/Applications/Blender.app/Contents/MacOS/Blender ... --python
+  blender_streamlines.py` *is* `blender_streamlines.py`, so there was nothing
+  left for `.*` to match. It reported success and killed nothing. Always verify
+  with `pgrep`.
+- **Cancelling is not free.** Killing Blender mid-render triggers macOS's
+  crash-diagnostic chain: `ReportCrash`, `spindump` and `coresymbolicationd`
+  then burn 60–100 % CPU for upwards of ten minutes, and `spindump` ignores
+  SIGTERM from an unprivileged process. An abandoned render costs more than the
+  frames it wasted.
+
+For shape (B) — Studio driving a local Blender headless — this is the part that
+needs design, not the rendering: one job at a time, a process handle rather than
+a shell, a kill that is verified, and a UI that tells the user the machine will
+be busy.
+
+### Can a turntable honestly use one fixed clip?
+
+Measured, not assumed. `diag_clip_sweep.py` renders the raw mapped Cp at 48
+azimuths and counts the fraction of body pixels pinned at either end of the
+fixed ±1 scale:
+
+| | pinned at either end |
+|---|---|
+| best azimuth (326°, downstream quarter) | **10.5 %** |
+| the still's azimuth (243°) | 28.3 % (14.4 % high, 13.9 % low) |
+| worst azimuth (183°, straight upstream) | **48.9 %** |
+| mean over the turn | 23.6 % |
+
+So yes, the stagnation side reads saturated for roughly a third of the turn, and
+no single azimuth-independent clip avoids it. The low end is pinned 10–14 % at
+*every* angle, nearly independent of camera — that is separated flow genuinely
+below Cp = −1, not a scale artefact.
+
+The conclusion is **keep the fixed physical clip**: ±1 is a constant of the
+quantity, and a clip that moved with the camera would make the same colour mean
+different pressures at different moments of the same clip, which is worse.
+What makes it honest is the arrowhead and the true range in the caption, which
+are on every frame. The "minimise pinned pixels" camera objective is right for
+choosing a *still*; it cannot be applied to a turn.
+
+### Does the build-on pop?
+
+That was the defect that started this line of work on the water pipeline, so it
+is measured rather than eyeballed. `diag_pop.py` counts saturated (tube) pixels
+per frame across all 72:
+
+    per-frame growth: mean 2100  median 2098  max 4413  min -1
+    largest jump 2.10x the median, at frame 11
+    frames where the count decreases: 0
+    frames growing >4x median (a pop): []
+
+Monotone, no line appears or disappears. But looking at the frames rather than
+only the statistic turned up **two** real faults the pop metric could not see.
+
+**1. Every line grew from its own seed.** Driven by per-line arclength, the
+wake-lattice lines begin in open air mid-frame instead of sweeping in with the
+flow. Fixed with `--growaxis x`, which drives the build-on from normalised
+streamwise position, so one front moves downstream. Physically the right
+choice, and free — still one Value node against one per-vertex attribute.
+
+**2. A solid black blob on the ground, in every frame.** It looked like a
+shadow or a hole. Measured instead of guessed: shrinking the tube radius to
+0.0005 made it vanish and the ground read its normal 0.232, so it was tube
+geometry. The cause is that a build-on hides un-grown tube behind a Transparent
+BSDF, and where a coiled recirculating line stacks many tube walls along one
+ray, the ray exceeds `cycles.transparent_max_bounces` — **and Cycles then
+returns black.** Not a shading bug, an exhausted ray budget that looks exactly
+like geometry. 16 was the default and was not enough; at 128 the patch reads
+0.2307 against the 0.232 control.
+
+This one only exists in the animation. The still has everything grown, so
+nothing is transparent and the blob never appears — which is precisely why it
+survived to this point. Any build-on, fade or cutaway driven by a Transparent
+BSDF needs the bounce limit raised; it belongs in the scene-builder defaults,
+not in a per-case fix.
+
 ## Is OpenVDB the right interchange format?
 
 **For volumes, yes, with one caveat that changes the architecture.**
@@ -316,13 +446,20 @@ range, units, field name, case caption — because the script has to draw the ba
 
 | | unattended? | the decisions a human was making, and how each is removed |
 |---|---|---|
-| Surface scalar | **yes** | per-field clip table (Cp → ±1, T → percentile, \|U\| → 0…P99); symmetric range forced for diverging ramps; camera chosen by minimising the fraction of pixels pinned at the clip; legend generated |
+| Surface scalar | **yes** | per-field clip table (Cp → ±1, T → percentile, \|U\| → 0…P99); symmetric range forced for diverging ramps; for a *still*, camera chosen by minimising the fraction of pixels pinned at the clip (for a turntable there is no such choice — see the azimuth sweep); legend generated |
 | Streamlines | **yes, with a seeding rule** | seed a rake over the wall patches' bbox plus a wake lattice, cap ~35 lines; sequential ramp by convention; wall-penetration self-check in the exporter; legend generated |
 | Volume | **yes, now that density and emission are computed** | density and emission from measured path integrals; ramp not blackbody unless the field really is a flame temperature; domain box always drawn; legend generated **with clip arrowheads and the true min/max**. Remaining judgement: the normalisation percentile, which decides *which feature* the image is about |
 
 Ranked by impact per unit of engineering: **surface scalar, then streamlines,
 then volume.** Surface scalar is nearly free — `foamToVTK` already writes the
-data in a directly usable form and the shot needs no resampling at all.
+data in a directly usable form and the shot needs no resampling at all. The
+hand-tuning each one cost here, which is the best proxy for how much judgement
+an exporter has to replace: 6 passes for the surface, 10 for the streamlines,
+11 (plus 7 on the companion) for the volume.
+
+None of that is the limiting factor for shape (B), though. The limiting factor
+is process management — one job at a time, a verified kill, and a machine the
+user can still work on. See "The operational cost" above.
 
 ## What the review changed
 
@@ -355,7 +492,25 @@ Second round:
   (`--transfer` / `--dtransfer`), rendered it, and measured the trade. It
   recovers the plume temperature and loses the stratification; no setting shows
   both, because the two features differ by an order of magnitude in extent. Kept
-  as `out/02c.png` alongside the clipped hero rather than replacing it.
+  as `out/02b_volume_T_hotRoom_fullrange.png` alongside the clipped hero rather than replacing it.
+
+Third round — "check the animations rather than assuming":
+
+- **Does the build-on pop?** No: growth is monotone, zero frames where the tube
+  pixel count falls. But looking at the frames instead of only the statistic
+  found two things the statistic could not see — every line growing from its own
+  seed (fixed with `--growaxis x`) and the **transparent-bounce black blob**,
+  which is the best find of the whole session and is written up under "Does the
+  build-on pop?" above.
+- **Can a turntable use one fixed clip?** Swept 48 azimuths: 10.5 % – 48.9 %
+  of body pixels pinned, mean 23.6 %. Yes, keep the fixed physical clip, because
+  a clip that moved with the camera would make one colour mean different
+  pressures at different moments of the same clip.
+- **The operational cost** — three Blender processes on one GPU, orphaned
+  renders surviving a killed shell, a `pkill` pattern that matched nothing and
+  reported success, and macOS's crash-diagnostic chain burning CPU for ten
+  minutes after a cancel. All of it under "The operational cost" above. This is
+  the part of shape (B) that actually needs designing.
 
 Measured and *not* supported:
 
@@ -385,6 +540,9 @@ Measured and *not* supported:
   camera-local space; the frame half-width at distance `d` is
   `d·tan(cam.data.angle/2)`.
 - `bpy.types.Material.use_nodes` is deprecated and will go in Blender 6.0.
+- **`cycles.transparent_max_bounces` defaults to 16 and that is too low for a
+  build-on.** Stacked Transparent BSDFs past the limit render black, not
+  transparent. 128 here.
 - Carried over and still true: `prefs.refresh_devices()` before reading
   `prefs.devices` or Cycles silently renders on the CPU; disable the CPU device
   when a GPU is present; `Subsurface Radius` ships as the skin preset

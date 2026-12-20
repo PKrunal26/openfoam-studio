@@ -32,7 +32,7 @@ def main():
 
     blib.clear_scene()
     rx, ry = (int(v) for v in kw.get("res", "1920x1080").split("x"))
-    blib.setup_cycles(samples=int(kw.get("samples", 256)), res=(rx, ry),
+    blib.setup_render(engine=kw.get("engine", "cycles"), samples=int(kw.get("samples", 256)), res=(rx, ry),
                       view_transform=kw.get("vt", "Standard"), max_bounces=8)
     blib.studio_world()
 

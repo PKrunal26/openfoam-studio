@@ -34,17 +34,27 @@ def argparse(argv):
     return pos, kw
 
 
-def autocal(vdb, meta, axis, transfer, dtransfer, power, tau, R):
-    """P90 of the path integral of the SHAPED field, along the camera axis."""
+def autocal(vdb, meta, axis, transfer, dtransfer, power, tau, R,
+            diverging=False):
+    """P90 of the path integral of the SHAPED field, along the camera axis.
+
+    For a DIVERGING field (hot above and cold below a mean, as in convection)
+    the normalised value is 0.5 where nothing is happening, so driving opacity
+    with it fogs the whole box uniformly and hides the structure.  Opacity
+    there follows the DEVIATION |2u-1| instead, while colour still follows the
+    signed value -- and the calibration has to integrate the same quantity the
+    shader will, or the measured density is for the wrong field.
+    """
     import openvdb
     g = openvdb.read(vdb, "density")
     a = np.zeros(meta["dims"], np.float32)
     g.copyToArray(a)
     res = meta["res"]
     u = np.clip(a, 0.0, 1.0)
+    dv = np.abs(2.0 * u - 1.0) if diverging else u
     ax = "xyz".index(axis)
-    pi = float(np.percentile((u ** dtransfer).sum(axis=ax) * res, 90))
-    pip = float(np.percentile(((u ** transfer) ** power).sum(axis=ax) * res, 90))
+    pi = float(np.percentile((dv ** dtransfer).sum(axis=ax) * res, 90))
+    pip = float(np.percentile(((dv ** transfer) ** power).sum(axis=ax) * res, 90))
     d = tau / pi if pi > 1e-12 else 1.0
     e = R / pip if pip > 1e-12 else 10.0
     print(f"autocal: axis={axis} colour^{transfer} density^{dtransfer} "
@@ -55,10 +65,12 @@ def autocal(vdb, meta, axis, transfer, dtransfer, power, tau, R):
 
 def build(vdb, meta, up="z", mode="ramp", bbK=(1100.0, 3000.0), density=1.0,
           emit=1.0, aniso=0.1, scatter=(0.35, 0.40, 0.55), ramp=None,
-          power=3.0, transfer=1.0, dtransfer=1.0):
-    bpy.ops.object.volume_import(filepath=vdb,
-                                 files=[{"name": os.path.basename(vdb)}])
-    ob = bpy.context.selected_objects[0]
+          power=3.0, transfer=1.0, dtransfer=1.0, diverging=False,
+          ob=None):
+    if ob is None:
+        bpy.ops.object.volume_import(filepath=vdb,
+                                     files=[{"name": os.path.basename(vdb)}])
+        ob = bpy.context.selected_objects[0]
     ob.location = mu.Vector(meta["origin"])
     if up == "y":          # case gravity along -y: stand it up for Blender's +Z
         ob.rotation_euler = (math.pi / 2, 0, 0)
@@ -86,16 +98,32 @@ def build(vdb, meta, up="z", mode="ramp", bbK=(1100.0, 3000.0), density=1.0,
     # cannot do both -- raising low-u contrast also raises low-u opacity and
     # the haze then hides the plume. So two: `transfer` shapes colour and
     # emission, `dtransfer` shapes density.
+    signed = attr.outputs["Fac"]          # colour follows the signed value
+    if diverging:
+        sub = nt.nodes.new("ShaderNodeMath")
+        sub.operation = "SUBTRACT"
+        sub.inputs[1].default_value = 0.5
+        ab = nt.nodes.new("ShaderNodeMath"); ab.operation = "ABSOLUTE"
+        dbl = nt.nodes.new("ShaderNodeMath")
+        dbl.operation = "MULTIPLY"
+        dbl.inputs[1].default_value = 2.0
+        nt.links.new(attr.outputs["Fac"], sub.inputs[0])
+        nt.links.new(sub.outputs["Value"], ab.inputs[0])
+        nt.links.new(ab.outputs["Value"], dbl.inputs[0])
+        mag = dbl.outputs["Value"]        # opacity follows the deviation
+    else:
+        mag = attr.outputs["Fac"]
+
     tr = nt.nodes.new("ShaderNodeMath")
     tr.operation = "POWER"
     tr.inputs[1].default_value = transfer
-    nt.links.new(attr.outputs["Fac"], tr.inputs[0])
+    nt.links.new(mag, tr.inputs[0])
     shaped = tr.outputs["Value"]
 
     dtr = nt.nodes.new("ShaderNodeMath")
     dtr.operation = "POWER"
     dtr.inputs[1].default_value = dtransfer
-    nt.links.new(attr.outputs["Fac"], dtr.inputs[0])
+    nt.links.new(mag, dtr.inputs[0])
 
     dmul = nt.nodes.new("ShaderNodeMath")
     dmul.operation = "MULTIPLY"
@@ -113,7 +141,7 @@ def build(vdb, meta, up="z", mode="ramp", bbK=(1100.0, 3000.0), density=1.0,
         nt.links.new(bb.outputs["Color"], pv.inputs["Emission Color"])
     else:
         rp = blib.ramp_nodes(nt, ramp or blib.MAGMA)
-        nt.links.new(shaped, rp.inputs["Fac"])
+        nt.links.new(signed if diverging else shaped, rp.inputs["Fac"])
         nt.links.new(rp.outputs["Color"], pv.inputs["Emission Color"])
 
     pw = nt.nodes.new("ShaderNodeMath")
@@ -133,7 +161,18 @@ def build(vdb, meta, up="z", mode="ramp", bbK=(1100.0, 3000.0), density=1.0,
 def main():
     pos, kw = argparse(sys.argv)
     vdb, png = pos[0], pos[1]
-    meta = json.load(open(vdb + ".json"))
+    # a directory is a frame sequence written by export_vdb_box.py: one
+    # meta.json for the whole run, so the legend's range is the same claim on
+    # every frame
+    seq = os.path.isdir(vdb)
+    if seq:
+        meta = json.load(open(os.path.join(vdb, "meta.json")))
+        vdbs = sorted(f for f in os.listdir(vdb) if f.endswith(".vdb"))
+        vdbs = [os.path.join(vdb, f) for f in vdbs]
+        vdb = vdbs[0]
+    else:
+        meta = json.load(open(vdb + ".json"))
+        vdbs = [vdb]
     up = kw.get("up", "z")
     lo, hi = (mu.Vector(v) for v in meta["bounds"])
     if up == "y":
@@ -143,9 +182,10 @@ def main():
 
     blib.clear_scene()
     rx, ry = (int(v) for v in kw.get("res", "1600x1000").split("x"))
-    blib.setup_cycles(samples=int(kw.get("samples", 96)), res=(rx, ry),
+    blib.setup_render(engine=kw.get("engine", "cycles"), samples=int(kw.get("samples", 96)), res=(rx, ry),
                       view_transform=kw.get("vt", "Standard"),
-                      max_bounces=4, volume_steps=float(kw.get("steprate", 0.5)))
+                      max_bounces=4, volume_steps=float(kw.get("steprate", 0.5)),
+                      volumes=int(kw.get("vsamples", 96)))
     blib.studio_world()
 
     azim = float(kw.get("azim", 55)); elev = float(kw.get("elev", 14))
@@ -157,16 +197,33 @@ def main():
     power = float(kw.get("pow", 3.0))
     transfer = float(kw.get("transfer", 0.3))
     dtransfer = float(kw.get("dtransfer", 0.6))
-    auto_d, auto_e = autocal(vdb, meta, axis, transfer, dtransfer, power,
-                             float(kw.get("tau", 4.0)), float(kw.get("R", 0.6)))
+    diverging = kw.get("diverging", "0") != "0"
+    ramp = {"magma": blib.MAGMA, "inferno": blib.INFERNO,
+            "viridis": blib.VIRIDIS, "coolwarm": blib.COOLWARM,
+            "icefire": blib.ICEFIRE, "vort": blib.VORT}[kw.get("ramp", "magma")]
+    auto_d, auto_e = autocal(vdbs[len(vdbs) // 2], meta, axis, transfer,
+                             dtransfer, power, float(kw.get("tau", 4.0)),
+                             float(kw.get("R", 0.6)), diverging=diverging)
 
     mode = kw.get("mode", "ramp")     # blackbody is opt-in: see README
-    build(vdb, meta, up=up, mode=mode,
-          bbK=tuple(float(x) for x in kw.get("bbK", "1100,3000").split(",")),
-          density=float(kw.get("density", auto_d)),
-          emit=float(kw.get("emit", auto_e)),
-          aniso=float(kw.get("anisotropy", 0.1)),
-          power=power, transfer=transfer, dtransfer=dtransfer)
+    bargs = dict(up=up, mode=mode, ramp=ramp, diverging=diverging,
+                 bbK=tuple(float(x) for x in kw.get("bbK", "1100,3000").split(",")),
+                 density=float(kw.get("density", auto_d)),
+                 emit=float(kw.get("emit", auto_e)),
+                 aniso=float(kw.get("anisotropy", 0.1)),
+                 power=power, transfer=transfer, dtransfer=dtransfer)
+
+    def load(path):
+        """Volume datablocks have no reload(); re-import and drop the old one.
+
+        Material and node tree are rebuilt per frame too. The calibration is
+        NOT: density and emission are solved once from the middle frame and
+        held, so the opacity means the same thing on every frame."""
+        for o in [o for o in bpy.data.objects if o.type == "VOLUME"]:
+            bpy.data.objects.remove(o, do_unlink=True)
+        return build(path, meta, **bargs)
+
+    load(vdb)
 
     if kw.get("box", "1") != "0":
         import bmesh
@@ -207,7 +264,7 @@ def main():
                           azim=azim, elev=elev, focal=float(kw.get("focal", 50)))
 
     def add_legend(c):
-        stops = blib.MAGMA if mode != "blackbody" else [
+        stops = ramp if mode != "blackbody" else [
             (0.0, (0.25, 0.06, 0.01)), (0.5, (0.95, 0.42, 0.06)),
             (1.0, (1.00, 0.95, 0.86))]
         pct = meta.get("percentiles", {})
@@ -216,7 +273,10 @@ def main():
         blib.legend(c, stops, meta["norm_lo"], meta["norm_hi"],
                     kw.get("label", meta["field"]), unit=kw.get("units", ""),
                     sub=kw.get("sub", ""), fmt=kw.get("fmt", "{:.2f}"),
-                    transfer=transfer,
+                    # in diverging mode the ramp reads the RAW signed value;
+                    # the transfer shapes opacity only, so the ticks must stay
+                    # linear or the bar misstates where each colour sits
+                    transfer=1.0 if diverging else transfer,
                     clip=(true_lo < meta["norm_lo"] - 1e-9,
                           true_hi > meta["norm_hi"] + 1e-9),
                     true_range=(true_lo, true_hi))
@@ -224,6 +284,14 @@ def main():
     if kw.get("legend", "1") != "0":
         add_legend(cam)
     n = int(kw.get("frames", 0))
+    if seq:
+        todo = vdbs[:n] if n else vdbs
+        for f, path in enumerate(todo):
+            if f:
+                load(path)
+            blib.render(png if len(todo) == 1
+                        else png.replace(".png", f"_{f:04d}.png"))
+        return
     if n <= 1:
         blib.render(png)
     else:
@@ -236,4 +304,5 @@ def main():
             blib.render(png.replace(".png", f"_{f:04d}.png"))
 
 
-main()
+if __name__ == "__main__":
+    main()
