@@ -21,6 +21,7 @@
 - `pending` · Cases the engine cannot run yet: snappyHexMesh (wind tunnel), transient RAS, schemes beyond what the solvers parse, curved blockMesh edges
 - `pending` · Click through the Electron window itself (browser pane run done 2026-12-18) incl. Stop
 - `pending` · Native project format (small project file + app-managed results)
+- `in-progress` · Engine API contract (plan "moving the app's API into the Rust core"): steps 0–2 on solver branch api/contract-v1; step 3 done 2026-12-20 on app branch api/generated-client (running goes through the contract; needs the solver branch merged before release builds use it — older engines fall back); step 4 (case-file work into Rust) next
 - `done` · No silent fallback: `auto` = built-in engine only; unsupported cases refused in plain words (2026-12-19, branch native/engine-only-headless)
 - `done` · Headless: `npm run ofs` CLI + stdio MCP server over the same backend API (docs/HEADLESS.md)
 - `pending` · Headless from the packaged app (server.compiled.js under Electron's Node); Windows/Linux config paths

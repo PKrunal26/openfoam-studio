@@ -20,6 +20,7 @@ import { runDockerCommand, meshCheckPassed, cleanupOwnedContainers, OPENFOAM_IMA
 import { classifyVtkFile, buildVtkSeries, readSeriesTimes } from '../core/postprocess/vtkSeries.js'
 import { chooseEngine, engineInfo, type CommandExecutor } from '../core/engine/engine.js'
 import { createNativeEsiExecutor, esiCommandFor, findOpenFoamApp } from '../core/engine/nativeEsi.js'
+import { createContractExecutor } from '../core/engine/contractExecutor.js'
 import { createRustExecutor, engineRefusalIn, engineRefusalMessage, findRustEngine, rustCommandFor, rustEngineVersion, rustPreflight, skippedFunctionObjectsNote } from '../core/engine/rustEngine.js'
 import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { caseDiffersFromCompiled, caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
@@ -177,7 +178,12 @@ const RUST_VERSION = ENGINE === 'rust' ? rustEngineVersion(RUST_ENGINE!) : undef
 const demoExecutor = createDemoExecutor({ referenceDir: path.join(PROJECT_ROOT, 'demo', 'starters', 'solved-cavity') })
 const execute: CommandExecutor = ENGINE === 'demo' ? demoExecutor
   : ENGINE === 'native' ? createNativeEsiExecutor({ launcher: NATIVE_APP!.launcher })
-  : ENGINE === 'rust' ? createRustExecutor({ binary: RUST_ENGINE!, threads: Number(process.env['OFS_ENGINE_THREADS'] ?? 1) || 1 })
+  // The built-in engine is reached through its API contract (one `foam-engine serve` process);
+  // OFS_ENGINE_PROTOCOL=1 keeps the old one-process-per-command protocol. An engine built before
+  // the contract falls back to the old protocol on its own.
+  : ENGINE === 'rust' ? (process.env['OFS_ENGINE_PROTOCOL'] === '1'
+    ? createRustExecutor({ binary: RUST_ENGINE!, threads: Number(process.env['OFS_ENGINE_THREADS'] ?? 1) || 1 })
+    : createContractExecutor({ binary: RUST_ENGINE!, threads: Number(process.env['OFS_ENGINE_THREADS'] ?? 1) || 1, onFallback: reason => console.warn(`[server] Engine API contract unavailable (${reason}); using the old engine protocol`) }))
   : (options) => runDockerCommand(docker, options)
 const ENGINE_INFO = engineInfo(ENGINE, ENGINE === 'rust' ? RUST_VERSION : NATIVE_APP?.version)
 console.log(`[server] Engine: ${ENGINE_INFO.label}`)

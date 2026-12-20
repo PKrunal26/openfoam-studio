@@ -1292,3 +1292,27 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
   connection; on CI's Linux runner the client sometimes saw the close as `EPIPE` before
   reading the 413 (failed twice on 01162fe). The test now accepts 413 or a reset and still
   checks the server answers the next request. Server unchanged.
+
+## 2026-12-20 — Runs go through the engine's API contract (plan step 3)
+
+- Branch `api/generated-client`. The built-in engine is now reached through its API contract
+  (protocol 2, one `foam-engine serve` process) instead of one process per command.
+- `core/engine/api/foam-api.{ts,schema.json}`: generated in the private solver repo
+  (branch api/contract-v1, commit 438d3d8) and copied by its `scripts/api_export_to_app.sh`.
+  Types only, no solver code. Never edit by hand.
+- `core/engine/engineClient.ts`: typed client (handshake, requests by id, progress, cancel on
+  abort, `EngineApiError` with code and hint, plain message if the engine stops).
+- `core/engine/contractExecutor.ts`: same shape as `createRustExecutor`, so the run pipeline in
+  demo/server.ts is unchanged. blockMesh → mesh-only run; checkMesh → check_mesh (report still
+  ends "Mesh OK."); setFields → done by the solve; foamRun → solve-only run that keeps the mesh;
+  foamToVTK → export_results. Failures write the same FOAM FATAL ERROR block, so refusal
+  messages and diagnosis read them as before.
+- `demo/server.ts`: uses it for the built-in engine. `OFS_ENGINE_PROTOCOL=1` keeps the old
+  protocol; an engine built before the contract (no `serve`) falls back to it with a warning.
+- Tests: `tests/unit/engine/contractEngine.test.ts` (fake engine, seen failing first; plus a
+  real-engine check that cavity and dam break give byte-identical fields and the same VTK files
+  through both protocols); `tests/headless/cavity.test.ts` checks the contract path was used.
+  Unit 562/562; headless 4/4 with the contract, with OFS_ENGINE_PROTOCOL=1, and the run/stop
+  tests also pass against a pre-contract engine (fallback).
+- Release builds still get the engine from solver `main`, which has no contract yet, so they
+  keep the old protocol until api/contract-v1 is merged there.

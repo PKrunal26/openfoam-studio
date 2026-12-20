@@ -42,6 +42,10 @@ describe.skipIf(!fs.existsSync(ENGINE))('headless cavity on the built-in engine'
     expect(u.max).toBeGreaterThan(0.7)
     expect(u.max).toBeLessThan(1)
     expect(results.finalResiduals['p']).toBeLessThan(1e-5)
+    // Through the engine's API contract the engine keeps its own log in the run folder's .ofs/;
+    // OFS_ENGINE_PROTOCOL=1 (the old per-command protocol) writes none.
+    const engineLogs = path.join(configDir, 'projects', project.id, 'runs', results.run!.id, '.ofs', 'runs')
+    expect(fs.existsSync(engineLogs)).toBe(process.env['OFS_ENGINE_PROTOCOL'] !== '1')
   })
 
   it('watches and stops a long run started in the background', async () => {

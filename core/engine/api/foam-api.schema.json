@@ -1,0 +1,3033 @@
+{
+  "$id": "https://openfoamstudio.online/schema/foam-api.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "ApiError": {
+      "description": "A failure, in words meant for the user.",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/ErrorCode"
+        },
+        "file": {
+          "description": "The case file the problem is in, relative to the case (for example `0/U`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "description": "What the user can do about it, when there is something.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "What went wrong, in plain words, without jargon where possible. Shown to the user as is.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Call": {
+      "description": "One operation and its inputs.\n\nVariants with multi-word fields carry their own `rename_all = \"camelCase\"`: `schemars` does not read serde's enum-level `rename_all_fields`, and the schema must match the wire (`schema_field_names_match_the_wire` checks it).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Projects in the session's workspace. Reply: `projects`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "list_projects"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Make a new project folder in the workspace, from a template or empty. Reply: `project`.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "create_project"
+              ],
+              "type": "string"
+            },
+            "template": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/TemplateId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Name, status and latest run of one project. Reply: `project`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "open_project"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Reply: `project`.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "rename_project"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "name",
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Remove the project folder. Reply: `done`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "delete_project"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Make a project from an existing OpenFOAM case folder (copied, never changed in place). Reply: `project`.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "import_case_folder"
+              ],
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "op",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Write the project's OpenFOAM case (inputs, and results when asked) to a folder. Reply: `done`, after a `result_ready` naming the folder.",
+          "properties": {
+            "destination": {
+              "type": "string"
+            },
+            "includeResults": {
+              "default": false,
+              "type": "boolean"
+            },
+            "op": {
+              "enum": [
+                "export_case_folder"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "destination",
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The starting points offered for a new project. Reply: `templates`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "list_templates"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The project's setup as the user sees it. Reply: `setup`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "get_setup"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Replace the setup and rewrite the case files from it. `expectedRevision` guards against overwriting someone else's change (`conflict`). Reply: `setup`.",
+          "properties": {
+            "expectedRevision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "enum": [
+                "update_setup"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            },
+            "setup": {
+              "$ref": "#/definitions/Setup"
+            }
+          },
+          "required": [
+            "op",
+            "project",
+            "setup"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Can this project run as it is? Plain-words problems, nothing changed. Reply: `setup_check`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "check_setup"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The case's input files (under `0/`, `constant/`, `system/`). Reply: `case_files`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "list_case_files"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Reply: `case_file`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "read_case_file"
+              ],
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "path",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Replace one input file. `expectedContent` is the text the caller last read (required when the file exists; `conflict` if it changed since). Reply: `file_written`.",
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "expectedContent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "enum": [
+                "write_case_file"
+              ],
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "content",
+            "op",
+            "path",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Apply a set of edits as one change (all or nothing). Reply: `files_written`.",
+          "properties": {
+            "edits": {
+              "items": {
+                "$ref": "#/definitions/FileEdit"
+              },
+              "type": "array"
+            },
+            "op": {
+              "enum": [
+                "apply_fixes"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "edits",
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Mesh and solve (or only mesh). Streams progress; ends when the run ends. Stop it with `cancel` on this request or `stop_run` on the project. Reply: `run_summary`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "start_run"
+              ],
+              "type": "string"
+            },
+            "options": {
+              "$ref": "#/definitions/RunOptions",
+              "default": {
+                "exportResults": true,
+                "stage": "all",
+                "streamLog": true
+              }
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stop the project's current run after its current step. Reply: `done`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "stop_run"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Is something running, and how far has it got? Reply: `run_status`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "get_run_status"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Past runs, newest first. Reply: `runs`.",
+          "properties": {
+            "limit": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "op": {
+              "enum": [
+                "list_runs"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The run's full log, written to a file. Reply: `result_file`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "get_run_log"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            },
+            "run": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "project",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A short report of a run (setup, mesh, final residuals, checks), written to a file. Reply: `result_file`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "get_run_report"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            },
+            "run": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "project",
+            "run"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Mesh quality report for the current mesh. Reply: `mesh_check`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "check_mesh"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Saved times, fields and viewer files. Reply: `results`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "list_results"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Write viewer files (legacy VTK) for some or all times and fields. Sends `result_ready` per file. Reply: `results`.",
+          "properties": {
+            "fields": {
+              "default": [],
+              "description": "Field names; all when empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "op": {
+              "enum": [
+                "export_results"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            },
+            "times": {
+              "default": [],
+              "description": "Time directory names; all when empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Smallest and largest value of each field at one time (the latest when not given). Reply: `field_summary`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "field_summary"
+              ],
+              "type": "string"
+            },
+            "project": {
+              "$ref": "#/definitions/ProjectRef"
+            },
+            "time": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "project"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CaseFileInfo": {
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "editable": {
+          "description": "False for generated files the user should not edit (the mesh).",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "Relative to the case, `/`-separated (for example `system/controlDict`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bytes",
+        "editable",
+        "path"
+      ],
+      "type": "object"
+    },
+    "CaseSummary": {
+      "description": "What a case will do when run.",
+      "properties": {
+        "application": {
+          "description": "The OpenFOAM application named in the case (for example `icoFoam`).",
+          "type": "string"
+        },
+        "canBuildMesh": {
+          "description": "The case can build its own mesh (it has a block description).",
+          "type": "boolean"
+        },
+        "cells": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "endTime": {
+          "format": "double",
+          "type": "number"
+        },
+        "hasMesh": {
+          "type": "boolean"
+        },
+        "startTime": {
+          "format": "double",
+          "type": "number"
+        },
+        "steady": {
+          "type": "boolean"
+        },
+        "steps": {
+          "description": "Steps or iterations from start to end.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "timeStep": {
+          "description": "Time step (transient) or 1 (steady).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "application",
+        "canBuildMesh",
+        "endTime",
+        "hasMesh",
+        "startTime",
+        "steady",
+        "steps",
+        "timeStep"
+      ],
+      "type": "object"
+    },
+    "ClientMessage": {
+      "description": "Every line a client sends.",
+      "oneOf": [
+        {
+          "description": "First line from the client.",
+          "properties": {
+            "client": {
+              "description": "Who is calling, for logs (for example `\"openfoam-studio 0.9.0\"`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "protocols": {
+              "description": "Protocol numbers the client speaks, in any order (for example `[2, 1]`).",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": {
+              "enum": [
+                "hello"
+              ],
+              "type": "string"
+            },
+            "workspace": {
+              "description": "Folder that holds the user's projects, one sub-folder each. Needed for `list_projects` and `create_project`; every other operation names its project folder itself.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "protocols",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Ask for one operation.",
+          "properties": {
+            "call": {
+              "$ref": "#/definitions/Call"
+            },
+            "id": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "request"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "call",
+            "id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Stop a request that is still running (a run stops after its current step and writes the fields reached). Its final `reply` or `error` still follows.",
+          "properties": {
+            "id": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "cancel"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Domain": {
+      "enum": [
+        "wind-tunnel",
+        "pipe-interior",
+        "box"
+      ],
+      "type": "string"
+    },
+    "ErrorCode": {
+      "oneOf": [
+        {
+          "description": "The line was not a valid message, or a field was missing or wrong.",
+          "enum": [
+            "bad_request"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "No protocol in common (handshake only).",
+          "enum": [
+            "unsupported_protocol"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The handshake has not happened yet, or happened twice.",
+          "enum": [
+            "handshake_required"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The project, file, run or time does not exist.",
+          "enum": [
+            "not_found"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Part of the contract this engine build does not carry out yet.",
+          "enum": [
+            "not_implemented"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The project is already running something.",
+          "enum": [
+            "busy"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Someone changed it since you read it.",
+          "enum": [
+            "conflict"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The setup has a problem the user can fix (see `file` and `hint`).",
+          "enum": [
+            "invalid_setup"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The engine cannot run this case (a feature it does not have).",
+          "enum": [
+            "unsupported"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Building or checking the mesh failed.",
+          "enum": [
+            "mesh_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The solver failed (diverged, or stopped on an error).",
+          "enum": [
+            "run_failed"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Stopped on request before it finished.",
+          "enum": [
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Reading or writing a file failed.",
+          "enum": [
+            "io"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "A fault in the engine itself.",
+          "enum": [
+            "internal"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "FaceTag": {
+      "enum": [
+        "inlet",
+        "outlet",
+        "wall",
+        "symmetry"
+      ],
+      "type": "string"
+    },
+    "FieldRange": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "finite": {
+          "description": "False when any value is not a finite number (the run blew up).",
+          "type": "boolean"
+        },
+        "max": {
+          "format": "double",
+          "type": "number"
+        },
+        "min": {
+          "description": "For vectors, of the magnitude.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "field",
+        "finite",
+        "max",
+        "min"
+      ],
+      "type": "object"
+    },
+    "FileEdit": {
+      "additionalProperties": false,
+      "description": "One text replacement in a case file, as proposed by a diagnosis.",
+      "properties": {
+        "description": {
+          "description": "Why, in plain words.",
+          "type": "string"
+        },
+        "expectedContent": {
+          "description": "The whole file as the caller last read it; `conflict` if it changed since.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newText": {
+          "type": "string"
+        },
+        "oldText": {
+          "description": "Exact text to replace (must occur in the file).",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "newText",
+        "oldText",
+        "path"
+      ],
+      "type": "object"
+    },
+    "Flow": {
+      "additionalProperties": false,
+      "properties": {
+        "referenceLength": {
+          "description": "Typical length, m (object size, pipe diameter, cavity size); used for Reynolds number.",
+          "format": "double",
+          "type": "number"
+        },
+        "speed": {
+          "description": "Typical flow speed, m/s (inlet speed, lid speed, collapse speed).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "referenceLength",
+        "speed"
+      ],
+      "type": "object"
+    },
+    "Fluid": {
+      "additionalProperties": false,
+      "properties": {
+        "density": {
+          "description": "kg/m³.",
+          "format": "double",
+          "type": "number"
+        },
+        "kinematicViscosity": {
+          "description": "m²/s.",
+          "format": "double",
+          "type": "number"
+        },
+        "name": {
+          "description": "For display (for example \"Water (20 °C)\").",
+          "type": "string"
+        }
+      },
+      "required": [
+        "density",
+        "kinematicViscosity",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Geometry": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "$ref": "#/definitions/Domain"
+        },
+        "faceTags": {
+          "additionalProperties": {
+            "$ref": "#/definitions/FaceTag"
+          },
+          "description": "What each named face of the domain is (for example `\"movingWall\": \"wall\"`).",
+          "type": "object"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/definitions/GeometryPart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "domain",
+        "faceTags",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "GeometryPart": {
+      "additionalProperties": false,
+      "properties": {
+        "hole": {
+          "description": "A hole is cut out of the solid parts it overlaps.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/PartKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "description": "Centre, metres.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rotation": {
+          "description": "Turn about x, then y, then z, degrees.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Size along x, y, z, metres.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "hole",
+        "id",
+        "kind",
+        "name",
+        "position",
+        "size"
+      ],
+      "type": "object"
+    },
+    "Issue": {
+      "properties": {
+        "at": {
+          "description": "Setup field (for example `flow.speed`) or case file (for example `0/U`) it is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "Plain words.",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/definitions/Severity"
+        }
+      },
+      "required": [
+        "message",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "MeshFineness": {
+      "enum": [
+        "coarse",
+        "medium",
+        "fine"
+      ],
+      "type": "string"
+    },
+    "MeshSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "fineness": {
+          "$ref": "#/definitions/MeshFineness"
+        }
+      },
+      "required": [
+        "fineness"
+      ],
+      "type": "object"
+    },
+    "MeshSummary": {
+      "properties": {
+        "cells": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "faces": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "internalFaces": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "patches": {
+          "items": {
+            "$ref": "#/definitions/PatchInfo"
+          },
+          "type": "array"
+        },
+        "points": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cells",
+        "faces",
+        "internalFaces",
+        "patches",
+        "points"
+      ],
+      "type": "object"
+    },
+    "OpName": {
+      "description": "Operation names, as they appear in `op`.",
+      "enum": [
+        "list_projects",
+        "create_project",
+        "open_project",
+        "rename_project",
+        "delete_project",
+        "import_case_folder",
+        "export_case_folder",
+        "list_templates",
+        "get_setup",
+        "update_setup",
+        "check_setup",
+        "list_case_files",
+        "read_case_file",
+        "write_case_file",
+        "apply_fixes",
+        "start_run",
+        "stop_run",
+        "get_run_status",
+        "list_runs",
+        "get_run_log",
+        "get_run_report",
+        "check_mesh",
+        "list_results",
+        "export_results",
+        "field_summary"
+      ],
+      "type": "string"
+    },
+    "PartKind": {
+      "enum": [
+        "box",
+        "cylinder",
+        "sphere",
+        "wedge",
+        "stl"
+      ],
+      "type": "string"
+    },
+    "PatchInfo": {
+      "description": "A named group of boundary faces.",
+      "properties": {
+        "faces": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "Wall, inflow/outflow patch, empty (2-D front and back), symmetry, wedge...",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "faces",
+        "kind",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Physics": {
+      "additionalProperties": false,
+      "properties": {
+        "scalar": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ScalarSetup"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeMode": {
+          "$ref": "#/definitions/TimeMode"
+        },
+        "turbulence": {
+          "$ref": "#/definitions/Turbulence"
+        }
+      },
+      "required": [
+        "timeMode",
+        "turbulence"
+      ],
+      "type": "object"
+    },
+    "Progress": {
+      "description": "Something that happened while a request runs.",
+      "oneOf": [
+        {
+          "description": "A stage of a run began.",
+          "properties": {
+            "event": {
+              "enum": [
+                "stage_started"
+              ],
+              "type": "string"
+            },
+            "stage": {
+              "$ref": "#/definitions/Stage"
+            }
+          },
+          "required": [
+            "event",
+            "stage"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A stage ended (`ok` false means the run ends with an error next).",
+          "properties": {
+            "event": {
+              "enum": [
+                "stage_finished"
+              ],
+              "type": "string"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "stage": {
+              "$ref": "#/definitions/Stage"
+            }
+          },
+          "required": [
+            "event",
+            "ok",
+            "stage"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One line of the OpenFOAM-format log, for people to read. Programs should use the other events instead.",
+          "properties": {
+            "event": {
+              "enum": [
+                "log"
+              ],
+              "type": "string"
+            },
+            "line": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "line"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The mesh was built.",
+          "properties": {
+            "cells": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "event": {
+              "enum": [
+                "mesh_ready"
+              ],
+              "type": "string"
+            },
+            "faces": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "internalFaces": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "patches": {
+              "items": {
+                "$ref": "#/definitions/PatchInfo"
+              },
+              "type": "array"
+            },
+            "points": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "cells",
+            "event",
+            "faces",
+            "internalFaces",
+            "patches",
+            "points"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The mesh was checked.",
+          "properties": {
+            "cells": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "event": {
+              "enum": [
+                "mesh_checked"
+              ],
+              "type": "string"
+            },
+            "failures": {
+              "description": "Plain-words failures (each one fails the check).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "maxNonOrthogonality": {
+              "description": "Degrees; above about 70 needs care.",
+              "format": "double",
+              "type": "number"
+            },
+            "minVolume": {
+              "description": "Smallest cell volume, m³.",
+              "format": "double",
+              "type": "number"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "warnings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "cells",
+            "event",
+            "failures",
+            "maxNonOrthogonality",
+            "minVolume",
+            "ok",
+            "warnings"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The solver started.",
+          "properties": {
+            "application": {
+              "description": "The OpenFOAM application being run (for example `simpleFoam`).",
+              "type": "string"
+            },
+            "cells": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "endTime": {
+              "format": "double",
+              "type": "number"
+            },
+            "event": {
+              "enum": [
+                "solve_started"
+              ],
+              "type": "string"
+            },
+            "startTime": {
+              "format": "double",
+              "type": "number"
+            },
+            "steady": {
+              "type": "boolean"
+            },
+            "steps": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "timeStep": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "application",
+            "cells",
+            "endTime",
+            "event",
+            "startTime",
+            "steady",
+            "steps",
+            "timeStep"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One time step (transient) or iteration (steady) finished.",
+          "properties": {
+            "courantMax": {
+              "description": "Largest Courant number (transient only).",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "elapsed": {
+              "description": "Seconds since the solve started.",
+              "format": "double",
+              "type": "number"
+            },
+            "event": {
+              "enum": [
+                "step"
+              ],
+              "type": "string"
+            },
+            "residuals": {
+              "additionalProperties": {
+                "format": "double",
+                "type": "number"
+              },
+              "description": "How far from settled each quantity still is (initial residual; vectors per component: `Ux`, `Uy`, ...). Smaller is better.",
+              "type": "object"
+            },
+            "step": {
+              "description": "1-based step or iteration of this run.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "time": {
+              "description": "Simulated time.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "elapsed",
+            "event",
+            "residuals",
+            "step",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Fields were saved for this time.",
+          "properties": {
+            "event": {
+              "enum": [
+                "fields_written"
+              ],
+              "type": "string"
+            },
+            "time": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A file the caller asked for (or that the run produced) is complete on disk.",
+          "properties": {
+            "bytes": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "event": {
+              "enum": [
+                "result_ready"
+              ],
+              "type": "string"
+            },
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "fileKind": {
+              "$ref": "#/definitions/ResultKind",
+              "description": "What the file holds. (Not `kind`: that is the reply's tag.)"
+            },
+            "patch": {
+              "description": "Boundary patch, for per-patch viewer files.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "description": "Absolute path.",
+              "type": "string"
+            },
+            "time": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "bytes",
+            "event",
+            "fileKind",
+            "path"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProjectInfo": {
+      "properties": {
+        "createdAt": {
+          "description": "RFC 3339 time.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "folder": {
+          "type": "string"
+        },
+        "hasSetup": {
+          "default": false,
+          "description": "The project has a setup (made from a template); imported case folders may not.",
+          "type": "boolean"
+        },
+        "latestRun": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "Changes whenever the case inputs change.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/definitions/ProjectStatus"
+        }
+      },
+      "required": [
+        "folder",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ProjectRef": {
+      "additionalProperties": false,
+      "description": "A project is a folder. Inside it the OpenFOAM case is `case/` when that exists, otherwise the folder itself is the case (an imported OpenFOAM case folder).",
+      "properties": {
+        "folder": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "type": "object"
+    },
+    "ProjectStatus": {
+      "oneOf": [
+        {
+          "description": "Never run.",
+          "enum": [
+            "new"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Running now.",
+          "enum": [
+            "running"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The last run finished.",
+          "enum": [
+            "solved"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The last run failed.",
+          "enum": [
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The last run was stopped.",
+          "enum": [
+            "stopped"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "Reply": {
+      "description": "What a successful request returns. `kind` says which; [`OpName::reply_kind`] says which kind each operation ends with.",
+      "oneOf": [
+        {
+          "description": "Done, nothing to return.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "done"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "projects"
+              ],
+              "type": "string"
+            },
+            "projects": {
+              "items": {
+                "$ref": "#/definitions/ProjectInfo"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "projects"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "createdAt": {
+              "description": "RFC 3339 time.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "folder": {
+              "type": "string"
+            },
+            "hasSetup": {
+              "default": false,
+              "description": "The project has a setup (made from a template); imported case folders may not.",
+              "type": "boolean"
+            },
+            "kind": {
+              "enum": [
+                "project"
+              ],
+              "type": "string"
+            },
+            "latestRun": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "revision": {
+              "description": "Changes whenever the case inputs change.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "$ref": "#/definitions/ProjectStatus"
+            }
+          },
+          "required": [
+            "folder",
+            "kind",
+            "name",
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "templates"
+              ],
+              "type": "string"
+            },
+            "templates": {
+              "items": {
+                "$ref": "#/definitions/Template"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "templates"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "setup"
+              ],
+              "type": "string"
+            },
+            "revision": {
+              "description": "Changes whenever the case inputs change; pass it back as `expectedRevision`.",
+              "type": "string"
+            },
+            "setup": {
+              "$ref": "#/definitions/Setup"
+            }
+          },
+          "required": [
+            "kind",
+            "revision",
+            "setup"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The result of `check_setup`.",
+          "properties": {
+            "issues": {
+              "items": {
+                "$ref": "#/definitions/Issue"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "setup_check"
+              ],
+              "type": "string"
+            },
+            "ok": {
+              "description": "True when nothing stops a run.",
+              "type": "boolean"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/CaseSummary"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the engine would run, when it could read the case."
+            }
+          },
+          "required": [
+            "issues",
+            "kind",
+            "ok"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "files": {
+              "items": {
+                "$ref": "#/definitions/CaseFileInfo"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "case_files"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "files",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "case_file"
+              ],
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "content",
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "file_written"
+              ],
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "revision"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "files_written"
+              ],
+              "type": "string"
+            },
+            "paths": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "paths",
+            "revision"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "elapsed": {
+              "description": "Seconds of wall-clock time.",
+              "format": "double",
+              "type": "number"
+            },
+            "finalTime": {
+              "description": "Simulated time reached.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "run_summary"
+              ],
+              "type": "string"
+            },
+            "logFile": {
+              "description": "The full log on disk.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mesh": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/MeshSummary"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "message": {
+              "description": "Plain-words note, for example why it stopped.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "outcome": {
+              "$ref": "#/definitions/RunOutcome"
+            },
+            "run": {
+              "type": "string"
+            },
+            "steps": {
+              "description": "Steps or iterations done.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "elapsed",
+            "kind",
+            "outcome",
+            "run",
+            "steps"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "run_status"
+              ],
+              "type": "string"
+            },
+            "latest": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/StepProgress"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "run": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "running": {
+              "type": "boolean"
+            },
+            "solve": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/SolveInfo"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stage": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Stage"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "running"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "runs"
+              ],
+              "type": "string"
+            },
+            "runs": {
+              "items": {
+                "$ref": "#/definitions/RunRecord"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "runs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A finished file on disk. Big data travels this way, never inline.",
+          "properties": {
+            "bytes": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "fileKind": {
+              "$ref": "#/definitions/ResultKind",
+              "description": "What the file holds. (Not `kind`: that is the reply's tag.)"
+            },
+            "kind": {
+              "enum": [
+                "result_file"
+              ],
+              "type": "string"
+            },
+            "patch": {
+              "description": "Boundary patch, for per-patch viewer files.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "description": "Absolute path.",
+              "type": "string"
+            },
+            "time": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "bytes",
+            "fileKind",
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "cells": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "failures": {
+              "description": "Plain-words failures (each one fails the check).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "mesh_check"
+              ],
+              "type": "string"
+            },
+            "maxNonOrthogonality": {
+              "description": "Degrees; above about 70 needs care.",
+              "format": "double",
+              "type": "number"
+            },
+            "minVolume": {
+              "description": "Smallest cell volume, m³.",
+              "format": "double",
+              "type": "number"
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "warnings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "cells",
+            "failures",
+            "kind",
+            "maxNonOrthogonality",
+            "minVolume",
+            "ok",
+            "warnings"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fields": {
+              "description": "Fields saved at the latest time.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "files": {
+              "description": "Viewer files already on disk.",
+              "items": {
+                "$ref": "#/definitions/ResultFile"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "results"
+              ],
+              "type": "string"
+            },
+            "times": {
+              "description": "Saved time directory names, in time order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "fields",
+            "files",
+            "kind",
+            "times"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fields": {
+              "items": {
+                "$ref": "#/definitions/FieldRange"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "field_summary"
+              ],
+              "type": "string"
+            },
+            "time": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "fields",
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ResultFile": {
+      "description": "A finished file on disk. Big data travels this way, never inline.",
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fileKind": {
+          "$ref": "#/definitions/ResultKind",
+          "description": "What the file holds. (Not `kind`: that is the reply's tag.)"
+        },
+        "patch": {
+          "description": "Boundary patch, for per-patch viewer files.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "Absolute path.",
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bytes",
+        "fileKind",
+        "path"
+      ],
+      "type": "object"
+    },
+    "ResultKind": {
+      "oneOf": [
+        {
+          "description": "Viewer file of the whole domain at one time (legacy VTK).",
+          "enum": [
+            "volume_vtk"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Viewer file of one boundary patch at one time (legacy VTK).",
+          "enum": [
+            "patch_vtk"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Run log (text).",
+          "enum": [
+            "log"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Run report (Markdown).",
+          "enum": [
+            "report"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "An exported OpenFOAM case folder.",
+          "enum": [
+            "case_folder"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "RunOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "exportResults": {
+          "default": true,
+          "description": "Write viewer files for every saved time once the solve ends.",
+          "type": "boolean"
+        },
+        "stage": {
+          "$ref": "#/definitions/RunStage",
+          "default": "all"
+        },
+        "stepLimit": {
+          "description": "Stop after this many steps or iterations (a quick trial run). Fields reached are saved.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "streamLog": {
+          "default": true,
+          "description": "Send `log` events (the readable solver log). The log file is written either way.",
+          "type": "boolean"
+        },
+        "threads": {
+          "description": "CPU threads for the solve; the engine's choice when not given. Results do not depend on it.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RunOutcome": {
+      "oneOf": [
+        {
+          "description": "Reached the end time.",
+          "enum": [
+            "completed"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "A steady run settled before the end.",
+          "enum": [
+            "converged"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Stopped on request or at the step limit; fields reached are saved.",
+          "enum": [
+            "stopped"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Mesh only: the mesh was built and checked.",
+          "enum": [
+            "meshed"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "RunRecord": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ApiError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finishedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RunOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None while running."
+        },
+        "run": {
+          "type": "string"
+        },
+        "stage": {
+          "$ref": "#/definitions/RunStage"
+        },
+        "startedAt": {
+          "description": "RFC 3339 time.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "stage",
+        "startedAt"
+      ],
+      "type": "object"
+    },
+    "RunSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "endTime": {
+          "description": "Seconds of simulated time (transient) or number of iterations (steady).",
+          "format": "double",
+          "type": "number"
+        },
+        "writeInterval": {
+          "description": "How often results are saved, in the same unit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endTime",
+        "writeInterval"
+      ],
+      "type": "object"
+    },
+    "RunStage": {
+      "oneOf": [
+        {
+          "description": "Build and check the mesh, set starting values, solve, write viewer files.",
+          "enum": [
+            "all"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Build and check the mesh only.",
+          "enum": [
+            "mesh_only"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Keep the mesh already built: set starting values, check the mesh, solve, write viewer files.",
+          "enum": [
+            "solve_only"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ScalarKind": {
+      "enum": [
+        "heat",
+        "dye"
+      ],
+      "type": "string"
+    },
+    "ScalarSetup": {
+      "additionalProperties": false,
+      "description": "Heat from a warm body, or dye released by it, carried by the flow. No buoyancy.",
+      "properties": {
+        "ambient": {
+          "description": "Incoming fluid: °C for heat, concentration for dye.",
+          "format": "double",
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/definitions/ScalarKind"
+        },
+        "source": {
+          "description": "Value held on the parts' surfaces.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "ambient",
+        "kind",
+        "source"
+      ],
+      "type": "object"
+    },
+    "ServerMessage": {
+      "description": "Every line the engine sends.",
+      "oneOf": [
+        {
+          "description": "The engine's answer to [`Hello`].",
+          "properties": {
+            "contract": {
+              "description": "[`CONTRACT_VERSION`] when protocol 2 was chosen.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "engine": {
+              "description": "Engine version, for display (for example `\"0.1.0\"`).",
+              "type": "string"
+            },
+            "implemented": {
+              "default": [],
+              "description": "Operations this engine build carries out. The rest of the contract answers `not_implemented` until it moves into the engine.",
+              "items": {
+                "$ref": "#/definitions/OpName"
+              },
+              "type": "array"
+            },
+            "protocol": {
+              "description": "The protocol chosen for the rest of the session.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "protocols": {
+              "description": "Every protocol this engine speaks.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": {
+              "enum": [
+                "welcome"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "engine",
+            "protocol",
+            "protocols",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The successful end of a request.",
+          "properties": {
+            "id": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "reply": {
+              "$ref": "#/definitions/Reply"
+            },
+            "type": {
+              "enum": [
+                "reply"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "reply",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Something happening while a request runs.",
+          "properties": {
+            "event": {
+              "$ref": "#/definitions/Progress"
+            },
+            "id": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "progress"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The failed end of a request, or (with no id) a problem with a line that could not be read as a request.",
+          "properties": {
+            "error": {
+              "$ref": "#/definitions/ApiError"
+            },
+            "id": {
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "type": {
+              "enum": [
+                "error"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "error",
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Setup": {
+      "additionalProperties": false,
+      "description": "Everything a user chooses about a simulation. The engine turns it into case files.",
+      "properties": {
+        "flow": {
+          "$ref": "#/definitions/Flow"
+        },
+        "fluid": {
+          "$ref": "#/definitions/Fluid"
+        },
+        "geometry": {
+          "$ref": "#/definitions/Geometry"
+        },
+        "mesh": {
+          "$ref": "#/definitions/MeshSettings"
+        },
+        "name": {
+          "type": "string"
+        },
+        "physics": {
+          "$ref": "#/definitions/Physics"
+        },
+        "run": {
+          "$ref": "#/definitions/RunSettings"
+        },
+        "scenario": {
+          "$ref": "#/definitions/TemplateId"
+        }
+      },
+      "required": [
+        "flow",
+        "fluid",
+        "geometry",
+        "mesh",
+        "name",
+        "physics",
+        "run",
+        "scenario"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "description": "Stops a run.",
+          "enum": [
+            "error"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Runs, but the results may not be what the user expects.",
+          "enum": [
+            "warning"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "SolveInfo": {
+      "properties": {
+        "application": {
+          "description": "The OpenFOAM application being run (for example `simpleFoam`).",
+          "type": "string"
+        },
+        "cells": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "endTime": {
+          "format": "double",
+          "type": "number"
+        },
+        "startTime": {
+          "format": "double",
+          "type": "number"
+        },
+        "steady": {
+          "type": "boolean"
+        },
+        "steps": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "timeStep": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "application",
+        "cells",
+        "endTime",
+        "startTime",
+        "steady",
+        "steps",
+        "timeStep"
+      ],
+      "type": "object"
+    },
+    "Stage": {
+      "description": "The stages of a run, in the order they happen.",
+      "oneOf": [
+        {
+          "description": "Build the mesh from the block description.",
+          "enum": [
+            "mesh"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Fill regions with starting values (for example the water column of a dam break).",
+          "enum": [
+            "set_initial_fields"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Check mesh quality.",
+          "enum": [
+            "check_mesh"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Solve.",
+          "enum": [
+            "solve"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Write viewer files.",
+          "enum": [
+            "export_results"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "StepProgress": {
+      "properties": {
+        "courantMax": {
+          "description": "Largest Courant number (transient only).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "elapsed": {
+          "description": "Seconds since the solve started.",
+          "format": "double",
+          "type": "number"
+        },
+        "residuals": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "How far from settled each quantity still is (initial residual; vectors per component: `Ux`, `Uy`, ...). Smaller is better.",
+          "type": "object"
+        },
+        "step": {
+          "description": "1-based step or iteration of this run.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "time": {
+          "description": "Simulated time.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "elapsed",
+        "residuals",
+        "step",
+        "time"
+      ],
+      "type": "object"
+    },
+    "Template": {
+      "properties": {
+        "defaults": {
+          "$ref": "#/definitions/Setup"
+        },
+        "example": {
+          "type": "string"
+        },
+        "id": {
+          "$ref": "#/definitions/TemplateId"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "defaults",
+        "example",
+        "id",
+        "summary",
+        "title"
+      ],
+      "type": "object"
+    },
+    "TemplateId": {
+      "description": "The starting points for a new project.",
+      "oneOf": [
+        {
+          "description": "Air around an object in a wind tunnel.",
+          "enum": [
+            "external-aero"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Flow through pipes and ducts.",
+          "enum": [
+            "pipe-flow"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The lid-driven cavity.",
+          "enum": [
+            "teaching-cavity"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "A collapsing water column: free-surface flow.",
+          "enum": [
+            "dam-break"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "TimeMode": {
+      "oneOf": [
+        {
+          "description": "Only the settled flow matters.",
+          "enum": [
+            "steady"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "How the flow changes over time matters.",
+          "enum": [
+            "transient"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "Turbulence": {
+      "description": "Whether turbulence is modelled.",
+      "oneOf": [
+        {
+          "description": "Smooth flow, no turbulence model.",
+          "enum": [
+            "laminar"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Turbulent flow (the k-omega SST model).",
+          "enum": [
+            "kOmegaSST"
+          ],
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "description": "Generated from the foam-api crate. Do not edit by hand.",
+  "properties": {
+    "clientMessage": {
+      "$ref": "#/definitions/ClientMessage"
+    },
+    "serverMessage": {
+      "$ref": "#/definitions/ServerMessage"
+    }
+  },
+  "title": "OpenFOAM Studio API",
+  "type": "object",
+  "x-contract-version": "1.0.0",
+  "x-protocol": 2,
+  "x-replies": {
+    "apply_fixes": "files_written",
+    "check_mesh": "mesh_check",
+    "check_setup": "setup_check",
+    "create_project": "project",
+    "delete_project": "done",
+    "export_case_folder": "done",
+    "export_results": "results",
+    "field_summary": "field_summary",
+    "get_run_log": "result_file",
+    "get_run_report": "result_file",
+    "get_run_status": "run_status",
+    "get_setup": "setup",
+    "import_case_folder": "project",
+    "list_case_files": "case_files",
+    "list_projects": "projects",
+    "list_results": "results",
+    "list_runs": "runs",
+    "list_templates": "templates",
+    "open_project": "project",
+    "read_case_file": "case_file",
+    "rename_project": "project",
+    "start_run": "run_summary",
+    "stop_run": "done",
+    "update_setup": "setup",
+    "write_case_file": "file_written"
+  }
+}
