@@ -34,3 +34,7 @@ artifact-dist/
 
 # Built-in solver engine binary (built from the private solver repo by scripts/build-engine.sh)
 demo/engine/
+
+# Private solver checkout linked in for local engine builds; never commit it
+rust-core
+rust-core/
