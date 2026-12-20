@@ -17,6 +17,9 @@ export function diagnosisContext(caseDir: string): Record<string, string> {
       if (++entries > 10_000) throw new Error('Diagnosis context exceeds the supported file count')
       if (remaining <= 0 || entry.isSymbolicLink()) continue
       const name = path.join(relative, entry.name)
+      // The generated mesh (points, faces, owner, neighbour) is not an input anyone patches,
+      // and it was ~176 KB of a ~180 KB diagnosis request. blockMeshDict describes the mesh.
+      if (entry.isDirectory() && name.replace(/\\/g, '/') === 'constant/polyMesh') continue
       if (entry.isDirectory()) walk(name)
       else if (entry.isFile()) {
         const safe = safeCasePath(caseDir, name)

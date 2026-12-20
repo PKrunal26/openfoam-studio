@@ -122,12 +122,73 @@ export function expandPatchGroups(caseDir: string): string[] {
   return notes
 }
 
+// [kg m s K mol A cd] exponents of the unit names OpenFOAM 13 accepts in a dimensions entry.
+const UNIT_EXPONENTS: Record<string, number[]> = {
+  kg: [1, 0, 0, 0, 0, 0, 0], m: [0, 1, 0, 0, 0, 0, 0], s: [0, 0, 1, 0, 0, 0, 0], K: [0, 0, 0, 1, 0, 0, 0],
+  mol: [0, 0, 0, 0, 1, 0, 0], A: [0, 0, 0, 0, 0, 1, 0], cd: [0, 0, 0, 0, 0, 0, 1],
+  N: [1, 1, -2, 0, 0, 0, 0], Pa: [1, -1, -2, 0, 0, 0, 0], J: [1, 2, -2, 0, 0, 0, 0], W: [1, 2, -3, 0, 0, 0, 0], Hz: [0, 0, -1, 0, 0, 0, 0],
+}
+
+/**
+ * `[m/s]` → `[0 1 -1 0 0 0 0]`. Products (`kg*m`, `kg m`), quotients and integer powers
+ * (`m^2`) are read left to right, everything after one `/` divides. Returns undefined for
+ * anything else, which is then left for the engine to report.
+ */
+export function numericDimensions(expression: string): string | undefined {
+  const text = expression.trim()
+  if (!text || text === '-' || text === '1' || text === '0') return text ? '0 0 0 0 0 0 0' : undefined
+  if (/^[-+0-9.eE\s]+$/.test(text)) return undefined // already numeric
+  const total = [0, 0, 0, 0, 0, 0, 0]
+  const [top, ...rest] = text.split('/')
+  if (rest.length > 1) return undefined
+  const apply = (part: string, sign: number): boolean => {
+    for (const token of part.trim().split(/[\s*]+/).filter(Boolean)) {
+      if (token === '1') continue
+      const m = /^([A-Za-z]+)(?:\^(-?\d+))?$/.exec(token)
+      const unit = m ? UNIT_EXPONENTS[m[1]!] : undefined
+      if (!m || !unit) return false
+      const power = sign * Number(m[2] ?? 1)
+      unit.forEach((e, i) => { total[i]! += e * power })
+    }
+    return true
+  }
+  if (!apply(top!, 1) || (rest[0] !== undefined && !apply(rest[0], -1))) return undefined
+  return total.join(' ')
+}
+
+/**
+ * Field files may give units by name (`dimensions [m/s];`), which OpenFOAM 13 reads and the
+ * built-in engine refuses ("named units in dimensions are not supported"). Write them as the
+ * seven exponents. Returns what was rewritten.
+ */
+export function numericFieldDimensions(caseDir: string): string[] {
+  const zero = path.join(caseDir, '0')
+  if (!fs.existsSync(zero)) return []
+  const notes: string[] = []
+  for (const entry of fs.readdirSync(zero, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const file = path.join(zero, entry.name)
+    const text = fs.readFileSync(file, 'utf8')
+    const m = /^(\s*dimensions\s*)\[([^\]]*)\](\s*;)/m.exec(text)
+    if (!m) continue
+    const numeric = numericDimensions(m[2]!)
+    if (!numeric || numeric === m[2]!.trim()) continue
+    fs.writeFileSync(file, text.replace(m[0], `${m[1]}[${numeric}]${m[3]}`))
+    notes.push(`0/${entry.name}: dimensions [${m[2]!.trim()}] → [${numeric}]`)
+  }
+  return notes
+}
+
 export function translateFoundationCase(caseDir: string): TranslationResult {
   const controlDict = path.join(caseDir, 'system', 'controlDict')
   const control = stripComments(fs.readFileSync(controlDict, 'utf8'))
   const solver = /^\s*solver\s+([A-Za-z0-9_]+)\s*;/m.exec(control)?.[1]
   const groupNotes = expandPatchGroups(caseDir).map(n => `Patch group spelled out for the engine: ${n}`)
-  if (!solver || /^\s*application\s+\w+\s*;/m.test(control)) return { translated: false }
+  // OpenFOAM 13 cases may also carry `application foamRun;` beside `solver`: foamRun is
+  // Foundation's own runner for solver modules, so the case is still Foundation. Any other
+  // application line means the case is already ESI-style and is left as it is.
+  const runner = /^\s*application\s+(\w+)\s*;/m.exec(control)?.[1]
+  if (!solver || (runner !== undefined && runner !== 'foamRun')) return { translated: false }
   if (!(SUPPORTED_MODULES as readonly string[]).includes(solver)) {
     throw new Error(`Foundation solver module ${solver} has no ESI translation yet; the engine runs incompressibleFluid (simpleFoam/pimpleFoam) and incompressibleVoF (interFoam) cases.`)
   }
@@ -135,8 +196,12 @@ export function translateFoundationCase(caseDir: string): TranslationResult {
   const steady = solver === 'incompressibleFluid' && isSteady(caseDir)
   const application = solver === 'incompressibleVoF' ? 'interFoam' : steady ? 'simpleFoam' : 'pimpleFoam'
   const notes = [`Translated Foundation solver ${solver} to ESI ${application} for the engine`, ...groupNotes]
+  notes.push(...numericFieldDimensions(caseDir).map(n => `Unit names written as exponents for the engine: ${n}`))
 
-  rewrite(controlDict, (text) => text.replace(/^(\s*)solver(\s+)[A-Za-z0-9_]+(\s*;)/m, `$1application$2${application}$3`))
+  rewrite(controlDict, (text) => text
+    .replace(/^[ \t]*application\s+foamRun\s*;[^\n]*\n?/m, '')
+    .replace(/^(\s*)solver(\s+)[A-Za-z0-9_]+(\s*;)/m, `$1application$2${application}$3`))
+  if (runner === 'foamRun') notes.push('Removed `application foamRun;` (Foundation\'s runner) from controlDict for the engine')
 
   if (renameDict(caseDir, 'momentumTransport', 'turbulenceProperties',
     (text) => text.replace(/^(\s*)model(\s+)/gm, (_, indent: string, gap: string) => `${indent}${/LES\s*\{/.test(text) ? 'LESModel' : 'RASModel'}${gap}`))) {

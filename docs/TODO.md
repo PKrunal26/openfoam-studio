@@ -17,6 +17,7 @@
 - `pending` · Engine: prghTotalPressure BC and VoF `interfaceCompression` scheme so OpenFOAM 13 dam breaks run as written; kEpsilon; interFoam/buoyant RAS
 - `pending` · Universal (x86_64) Mac binary; signing/notarization covers the engine too
 - `done` · Engine runs setFields + interFoam (dam break), laminar pimpleFoam, simpleFoam kOmegaSST
+- `done` · OpenFOAM 13 cases with `application foamRun;` beside `solver` are translated; named-unit field dimensions converted (2026-12-20, junction run)
 - `pending` · Foundation `incompressibleVoF` cases (AI-written dam breaks) need a Foundation→ESI translation like incompressibleFluid has
 - `pending` · Cases the engine cannot run yet: snappyHexMesh (wind tunnel), transient RAS, schemes beyond what the solvers parse, curved blockMesh edges
 - `pending` · Click through the Electron window itself (browser pane run done 2026-12-18) incl. Stop

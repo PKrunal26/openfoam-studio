@@ -1292,3 +1292,28 @@ Branch `native/engine-only-headless` from `ux/home-and-workbench`.
   connection; on CI's Linux runner the client sometimes saw the close as `EPIPE` before
   reading the 413 (failed twice on 01162fe). The test now accepts 413 or a reset and still
   checks the server answers the next request. Server unchanged.
+
+## 2026-12-20 — Junction run: `application foamRun;` cases now run on the built-in engine
+
+Cause (reproduced end to end with a real engine build): an OpenFOAM 13 case with
+`application foamRun;` beside `solver incompressibleFluid;` skipped the Foundation → engine
+translation, so every run failed "constant/transportProperties: cannot read". Each change
+has a test that failed on efc9d37 first.
+
+- `core/engine/foundationToEsi.ts`: translate when the application is `foamRun` (the line is
+  removed in the run's copy); any other application line still means an ESI case. Field
+  dimensions written by name (`[m/s]`) become the seven exponents, which the engine needs
+  (it refused to solve them and exported the field as missing).
+- `core/run/failureExcerpt.ts` + `demo/server.ts`: the validation note shows the last error
+  block of the log, not its first 400 characters (mesh output).
+- `core/agent/ErrorRecovery.ts`: rule for the engine's "<file>: cannot read" wording; names
+  the user's own source file (physicalProperties, momentumTransport). `needsInput` results
+  are shown as they are: the server no longer asks a model for a patch, and the diagnosis
+  block hides "Apply fix" when there is nothing to apply.
+- `core/agent/diagnoseCase.ts`: constant/polyMesh is no longer sent with a diagnosis
+  request (it was ~176 KB of ~180 KB).
+- `core/agent/prompts/agent-system-prompt.ts`: the hard rule now allows
+  `application foamRun;`, matching the wiki pages the assistant reads.
+- Tests: `tests/unit/engine/foundationToEsi.test.ts`, `tests/unit/agent/engineErrors.test.ts`,
+  `tests/unit/agent/failureExcerpt.test.ts`, `tests/headless/foundationCase.test.ts`
+  (OpenFOAM 13 cavity with application foamRun and `[m/s]` solves on run 1).

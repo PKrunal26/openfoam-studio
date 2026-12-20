@@ -86,7 +86,8 @@ mesh density defaults) and do NOT ask more than 3 questions.
     constant/physicalProperties     (NOT transportProperties)
     constant/momentumTransport      (NOT turbulenceProperties)
     foamRun                          (NOT icoFoam, simpleFoam, pimpleFoam)
-    solver incompressibleFluid;     (in controlDict — NOT 'application <foo>;')
+    solver incompressibleFluid;     (in controlDict; 'application foamRun;' may stand
+                                     beside it, never 'application icoFoam/simpleFoam/...')
 - All file content must use LF line endings. No CRLF. No Windows-style \\r.
 - physicalProperties uses the unit-string form, NOT a dimension vector:
       nu              0.001 [m^2/s];

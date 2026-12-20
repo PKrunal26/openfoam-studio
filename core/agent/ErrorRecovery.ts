@@ -13,6 +13,18 @@ export interface DiagnosisResult {
   description: string
   fix: FileFix[]
   assumptions?: string[]
+  /** The case needs the user's input; asking a model for a patch would only guess physics. */
+  needsInput?: boolean
+}
+
+/**
+ * The app writes Foundation OpenFOAM 13 files and translates a run's copy for the built-in
+ * engine. When the engine misses one of the translated files, point at the file the user
+ * actually has.
+ */
+const TRANSLATED_FROM: Record<string, string> = {
+  'constant/transportProperties': 'constant/physicalProperties (viscosityModel and nu)',
+  'constant/turbulenceProperties': 'constant/momentumTransport (simulationType)',
 }
 /** Default value setFields already applies to a field, from either dictionary spelling. */
 function setFieldsDefault(setFieldsDict: string | undefined, field: string): string | undefined {
@@ -32,6 +44,21 @@ export function diagnose(log: string, files: Record<string, string> = {}): Diagn
         file: 'system/fvSolution', description: 'Reuse the U solver settings with relTol 0 for the final solve',
         oldValue: 'ADD_UFINAL', newValue: 'ADD_UFINAL', expectedContent: solution,
       }] : [] }
+  }
+  // The built-in engine's wording for a file it cannot open:
+  //   <case>/constant/transportProperties: cannot read: No such file or directory (os error 2)
+  const unreadable = /(?:^|[\s/])((?:constant|system|0)\/[\w.]+): cannot read: ([^\n]*)/.exec(log)
+  if (unreadable) {
+    const file = unreadable[1]!
+    const reason = unreadable[2]!.trim()
+    const missing = /no such file|not found|os error 2\b/i.test(reason)
+    const source = TRANSLATED_FROM[file]
+    const description = !missing
+      ? `The engine could not read ${file}: ${reason}. Check that the file is readable, then run again.`
+      : source
+        ? `The engine could not find ${file}. The app writes that file for each run from ${source}, so check that ${source.split(' ')[0]} is in the case and complete, then run again.`
+        : `The engine could not find ${file}, which this case needs. Add ${file} with the values you intend, then run again.`
+    return { errorClass: missing ? 'missing-input-file' : 'unreadable-input-file', description, fix: [], needsInput: true }
   }
   if (/cannot find file\s+"[^"]*constant\/phaseProperties"/.test(log)) {
     return { errorClass: 'missing-phaseproperties',

@@ -25,6 +25,7 @@ import { createDemoExecutor } from '../core/engine/demoExecutor.js'
 import { caseDiffersFromCompiled, caseEditedSinceCompile, compileCase, writeCompiledCase } from '../core/compiler/compileCase.js'
 import { starterFor } from '../core/caseModel/starters.js'
 import { translateFoundationCase } from '../core/engine/foundationToEsi.js'
+import { validationFailureNote } from '../core/run/failureExcerpt.js'
 import { buildRunReport } from '../core/report/runReport.js'
 import { createCaseModel, parseCaseModel, scenarioById, validateCaseModel, type CaseModel, type ScenarioId } from '../core/caseModel/caseModel.js'
 import {
@@ -742,7 +743,9 @@ async function handleRun(projectId: string, req: http.IncomingMessage, res: http
           } else {
             const fullLog = logBuffer.join('\n')
             const diagnosis = diagnose(fullLog, Object.fromEntries(inputFiles(caseDir).filter(file => fs.statSync(file.path).size < 512_000).map(file => [file.relPath, fs.readFileSync(file.path, 'utf8')])))
-            if (diagnosis && diagnosis.fix.length) {
+            // A rule that found the cause but needs the user's input is the answer: a model
+            // asked for a patch here would only guess (and wait on a large request).
+            if (diagnosis && (diagnosis.fix.length || diagnosis.needsInput)) {
               sseWrite(res, { type: 'diagnosis', result: diagnosis })
             } else {
               const askLine = '\n[Asking the selected model to diagnose the error...]'
@@ -982,17 +985,12 @@ async function validateGeneratedCase(
     })
     return result.ok
       ? { ok: true, status: 'validated', note: 'Isolated validation passed: mesh checked, short solver run advanced, and written internal fields passed finite-value checks. Convergence and physical accuracy have not been established.', fixedFiles: [] }
-      : { ok: false, status: 'failed', note: `Isolated validation failed at ${result.failedCommand ?? 'solver validation'}: ${preview40Lines(result.fields?.issues.join('; ') || result.log)}. Inspect the log and review a proposed correction before running.`, fixedFiles: [] }
+      : { ok: false, status: 'failed', note: validationFailureNote(result), fixedFiles: [] }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (activeCommand) onEvent({ type: 'tool-result', id: `validate_${activeCommand}`, tool: 'run_command', ok: false, preview: message, durationMs: Date.now() - commandStarted })
     return { ok: false, status: signal.aborted ? 'cancelled' : 'unvalidated', note: signal.aborted ? 'Validation stopped. The case has not been validated.' : `Validation could not complete: ${message}. The case is unvalidated.`, fixedFiles: [] }
   }
-}
-
-function preview40Lines(text: string, max = 400): string {
-  const t = text.replace(/\s+/g, ' ').trim()
-  return t.length > max ? t.slice(0, max - 1) + '…' : t
 }
 
 /** Keep the server wrapper stable while sharing context-aware recovery in core. */

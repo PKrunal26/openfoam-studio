@@ -29,6 +29,7 @@ export function DiagnosisDiffBlock({ diagnosis }: { diagnosis: DiagnosisResult }
       <p className="t-eyebrow !text-[#6f4705]">Diagnosis · {diagnosis.errorClass}</p>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink">{diagnosis.description}</p>
 
+      {diagnosis.fix.length > 0 && <>
       <ul className="mt-3 grid gap-2">
         {diagnosis.fix.map((f, i) => (
           <li key={i} className="border border-line bg-paper px-3 py-2">
@@ -54,6 +55,7 @@ export function DiagnosisDiffBlock({ diagnosis }: { diagnosis: DiagnosisResult }
           {busy ? 'Applying and re-running' : 'Apply fix and re-run'}
         </Button>
       </div>
+      </>}
     </section>
   )
 }
