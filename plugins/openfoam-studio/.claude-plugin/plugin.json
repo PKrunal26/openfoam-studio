@@ -1,7 +1,6 @@
 {
   "name": "openfoam-studio",
   "displayName": "OpenFOAM Studio",
-  "version": "0.1.0",
   "description": "Set up, run and read CFD simulations on OpenFOAM Studio's built-in engine: create projects, edit case files, mesh with blockMesh, solve, and read results as text.",
   "author": {
     "name": "OpenFOAM Studio"
