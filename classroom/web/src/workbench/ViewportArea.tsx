@@ -73,6 +73,7 @@ function Message({ title, children, busy }: { title: string; children: React.Rea
 export function ViewportArea({ hidden }: { hidden: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const tutorial = useWorkbench((state) => state.tutorial)!
+  const zUp = tutorial.results.up === 'z'
   const workspace = useWorkbench((state) => state.workspace)!
   const selection = useWorkbench((state) => state.selection)
   const display = useWorkbench((state) => state.display)
@@ -130,8 +131,8 @@ export function ViewportArea({ hidden }: { hidden: boolean }) {
       <div className="pop absolute right-3 top-3 flex items-center p-0.5" role="toolbar" aria-label="View tools">
         <IconButton label="Fit to view" onClick={actions.fit}><Maximize size={15} /></IconButton>
         <IconButton label="Isometric view" onClick={() => actions.view('iso')}><Box size={15} /></IconButton>
-        <button type="button" className={viewButton} title="Front view (x-y plane)" onClick={() => actions.view('front')}>XY</button>
-        <button type="button" className={viewButton} title="Top view (x-z plane)" onClick={() => actions.view('top')}>XZ</button>
+        <button type="button" className={viewButton} title={zUp ? 'Top view (x-y plane)' : 'Front view (x-y plane)'} onClick={() => actions.view('front')}>XY</button>
+        <button type="button" className={viewButton} title={zUp ? 'Front view (x-z plane)' : 'Top view (x-z plane)'} onClick={() => actions.view('top')}>XZ</button>
         <button type="button" className={viewButton} title="Side view (y-z plane)" onClick={() => actions.view('side')}>YZ</button>
         <span className="mx-0.5 h-5 w-px bg-line" />
         <IconButton label="Zoom in" onClick={() => actions.zoom(1.25)}><ZoomIn size={15} /></IconButton>

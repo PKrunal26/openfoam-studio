@@ -26,8 +26,8 @@ import { buildGrid, type GridFields, type WasmGrid } from '@/lib/wasm/geometry'
 import { contourValues, isoLines, isoSurfaces, tubes } from '@/lib/wasm/filters'
 import { api, fetchVtkText, type TutorialDef } from '@c/api'
 import type { DisplayState } from '@c/store'
+import { standardView, viewFacing, type Vec3, type ViewPreset } from './views'
 
-type Vec3 = [number, number, number]
 
 export interface ViewerScene {
   tutorial: TutorialDef
@@ -90,8 +90,6 @@ const TUBE_RADIUS = 1 / 520
 const ARROW_TARGET = 900
 /** Fraction of the diagonal a particle at the field's top speed covers per frame. */
 const PARTICLE_STEP = 0.004
-const ISO_VIEW: { dir: Vec3; up: Vec3 } = { dir: [0.55, 0.42, 0.72], up: [0, 1, 0] }
-const FRONT_VIEW: { dir: Vec3; up: Vec3 } = { dir: [0, 0, 1], up: [0, 1, 0] }
 
 // ── Data sources (shared across mounts so switching views does not refetch) ──
 
@@ -282,7 +280,7 @@ function tetsOf(step: LoadedStep): Uint32Array | null {
 
 export interface ViewerActions {
   fit: () => void
-  view: (preset: 'iso' | 'front' | 'top' | 'side') => void
+  view: (preset: ViewPreset) => void
   zoom: (factor: number) => void
   screenshot: () => Promise<string | null>
 }
@@ -405,10 +403,7 @@ export function useViewer(
           for (let a = 0; a < 3; a++) facing[a]! += normal[a]!
         }
         const magnitude = Math.hypot(facing[0], facing[1], facing[2])
-        const flipX = magnitude > 0 && facing[0] / magnitude < -0.5
-        const flipY = magnitude > 0 && facing[1] / magnitude < -0.5
-        const view = { dir: [ISO_VIEW.dir[0] * (flipX ? -1 : 1), ISO_VIEW.dir[1] * (flipY ? -1 : 1), ISO_VIEW.dir[2]] as Vec3, up: ISO_VIEW.up }
-        const orientation = `${flipX ? 'x' : ''}${flipY ? 'y' : ''}`
+        const { key: orientation, ...view } = viewFacing(facing, tutorial.results.up)
         // Keep the student's own rotation unless the selected faces would be hidden.
         const current = cameraKeyRef.current.startsWith(`${tutorial.id}:geometry:`) ? cameraKeyRef.current.split(':')[2] : null
         if (current === null || (magnitude > 0 && current !== orientation)) camera(`${tutorial.id}:geometry:${orientation}`, view)
@@ -685,7 +680,7 @@ export function useViewer(
 
       const stepRange = computeRange(scalars)
       draw(stepRange)
-      camera(`${tutorial.id}:results:${tutorial.dimension}`, tutorial.dimension === '2D' ? FRONT_VIEW : ISO_VIEW)
+      camera(`${tutorial.id}:results:${tutorial.dimension}`, standardView(tutorial.dimension === '2D' ? 'front' : 'iso', tutorial.results.up))
       const report = (range: [number, number], loading: boolean) => setInfo({
         ...EMPTY_INFO, loading, times: source.times, stepIndex, fields, range, points: internal.numPoints, patches: [],
         size: [bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]],
@@ -797,14 +792,13 @@ export function useViewer(
   }, [leftCover, engineReady])
 
   const fit = useCallback(() => { engineRef.current?.resetCamera(); appliedFitRef.current = fitZoom(); engineRef.current?.zoom(appliedFitRef.current) }, [])
-  const view = useCallback((preset: 'iso' | 'front' | 'top' | 'side') => {
-    const views: Record<string, { dir: Vec3; up: Vec3 }> = {
-      iso: ISO_VIEW, front: FRONT_VIEW, top: { dir: [0, 1, 0], up: [0, 0, -1] }, side: { dir: [1, 0, 0], up: [0, 1, 0] },
-    }
-    engineRef.current?.setView(views[preset]!.dir, views[preset]!.up)
+  const up = scene?.tutorial.results.up
+  const view = useCallback((preset: ViewPreset) => {
+    const { dir, up: viewUp } = standardView(preset, up)
+    engineRef.current?.setView(dir, viewUp)
     appliedFitRef.current = fitZoom()
     engineRef.current?.zoom(appliedFitRef.current)
-  }, [])
+  }, [up])
   const zoom = useCallback((factor: number) => engineRef.current?.zoom(factor), [])
   const screenshot = useCallback(async () => {
     try { return (await engineRef.current?.screenshot()) ?? null } catch { return null }

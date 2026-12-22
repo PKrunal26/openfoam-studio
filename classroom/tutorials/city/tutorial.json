@@ -572,6 +572,7 @@
       }
     },
     "view": "iso",
+    "up": "z",
     "slice": {
       "normal": [
         0,

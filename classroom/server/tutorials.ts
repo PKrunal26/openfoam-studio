@@ -121,6 +121,8 @@ export interface TutorialDef {
     defaultField: string
     fields: Record<string, { label: string; unit: string }>
     view: '+X' | '-X' | '+Y' | '-Y' | '+Z' | '-Z' | 'iso'
+    /** Axis that points up in the 3D view (y when absent); use z for terrain and buildings. */
+    up?: 'y' | 'z'
     slice?: {
       normal: [number, number, number]
       origin: [number, number, number]

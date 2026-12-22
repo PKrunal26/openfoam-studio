@@ -69,6 +69,8 @@ export interface TutorialDef {
     defaultField: string
     fields: Record<string, { label: string; unit: string }>
     view: string
+    /** Axis that points up in the 3D view. Absent means y. */
+    up?: 'y' | 'z'
     slice?: {
       normal: [number, number, number]
       origin: [number, number, number]
