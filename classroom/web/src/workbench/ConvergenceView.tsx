@@ -193,6 +193,11 @@ export function ConvergenceView({ run }: { run: RunView }) {
                 series={monitor.series.map((entry, i) => ({ name: entry.label, color: COLORS[(i * 2) % COLORS.length]!, values: entry.values }))}
               />
             ))}
+            {run.engine === 'rust' && !data.live && data.monitors.length === 0 && !!tutorial.monitors?.length && (
+              <p className="max-w-[720px] border-t pt-5 text-[13px] leading-relaxed text-ink-3">
+                No {tutorial.monitors.map((monitor) => monitor.title.toLowerCase()).join(' or ')} plot for this run: the Studio engine does not record it yet. The flow solution is complete. To see the plot, run the same settings on OpenFOAM 13.
+              </p>
+            )}
             <p className="max-w-[720px] border-t pt-5 text-[13px] leading-relaxed text-ink-3">
               {steady
                 ? 'Each curve is the initial residual of one equation per iteration. A steady solution is converged when every residual has dropped by several orders of magnitude and levelled off.'

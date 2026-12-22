@@ -45,6 +45,29 @@ describe('engine choice', () => {
   })
 })
 
+describe('turbulence models on the engine', () => {
+  const withModel = (id: string, model: string) => {
+    const tutorial = catalog.get(id)!
+    return renderCase(tutorial, resolveParams(tutorial, { model }))
+  }
+
+  it('refuses, before a run is spent, every model a form offers that the engine does not have', () => {
+    for (const id of ['backward-step', 't-junction']) {
+      const offered = catalog.get(id)!.def.params.find(param => param.id === 'model')!.options!.map(option => String(option.value))
+      const refused = offered.filter(model => rustCaseGap(withModel(id, model)) !== null)
+      expect(refused).toEqual(offered.filter(model => model !== 'kEpsilon' && model !== 'kOmegaSST'))
+      expect(refused.length).toBeGreaterThan(0)
+    }
+    expect(rustCaseGap(withModel('t-junction', 'realizableKE'))).toMatch(/realizableKE turbulence model/)
+  })
+
+  it('refuses LES set in a hand-edited file', () => {
+    const tutorial = catalog.get('t-junction')!
+    const edited = renderCase(tutorial, resolveParams(tutorial, {})).files.get('constant/momentumTransport')!.replace(/simulationType\s+RAS/, 'simulationType  LES')
+    expect(rustCaseGap(renderCase(tutorial, resolveParams(tutorial, {}), { 'constant/momentumTransport': edited }))).toMatch(/LES turbulence/)
+  })
+})
+
 describe('Foundation to ESI translation of classroom cases', () => {
   const write = (id: string): string => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `ofs-tr-${id}-`))

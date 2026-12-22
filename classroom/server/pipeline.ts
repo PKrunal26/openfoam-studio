@@ -476,10 +476,25 @@ export function rustCaseGap(rendered: RenderedCase): string | null {
   const module = /^\s*solver\s+(\w+)\s*;/m.exec(control)?.[1]
   if (module === 'fluid' || module === 'multicomponentFluid') return 'it uses OpenFOAM\'s compressible heat-transfer solver (the "fluid" module), and the engine has no compressible solver yet'
   if (module && module !== 'incompressibleFluid' && module !== 'incompressibleVoF') return `it uses the OpenFOAM solver module "${module}", which the engine does not have yet`
+  const turbulence = turbulenceGap(strip(rendered.files.get('constant/momentumTransport') ?? ''))
+  if (turbulence) return turbulence
   if (rendered.files.has('system/snappyHexMeshDict')) return 'it meshes around surface geometry with snappyHexMesh, and the engine only builds blockMesh meshes so far'
   const edges = /\bedges\s*\(([\s\S]*?)\)\s*;/.exec(strip(rendered.files.get('system/blockMeshDict') ?? ''))?.[1] ?? ''
   if (/\b(arc|spline|polyLine|BSpline|projectCurve)\b/.test(edges)) return 'its mesh has curved block edges (arcs), and the engine\'s mesher only builds straight-edged blocks so far'
   return null
+}
+
+/** RAS models the engine has (foam-turbulence `create`), by their OpenFOAM names. */
+const RUST_RAS_MODELS = new Set(['kEpsilon', 'kOmegaSST'])
+
+/** The turbulence setting of a comment-free momentumTransport the engine does not have, or null. */
+function turbulenceGap(momentumTransport: string): string | null {
+  const type = /^\s*simulationType\s+(\w+)\s*;/m.exec(momentumTransport)?.[1]
+  if (!type || type === 'laminar') return null
+  const have = 'the engine has standard k-epsilon and k-omega SST so far'
+  if (type !== 'RAS') return `it uses ${type} turbulence, and ${have}`
+  const model = /\bRAS\s*\{[^{}]*?\b(?:model|RASModel)\s+(\w+)\s*;/.exec(momentumTransport)?.[1]
+  return model && !RUST_RAS_MODELS.has(model) ? `it uses the ${model} turbulence model, and ${have}` : null
 }
 
 /** Student-facing reason a case cannot run on the engine. */

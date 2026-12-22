@@ -64,6 +64,7 @@ export interface TutorialDef {
   derived: DerivedDef[]
   sections: { node: SectionNode; items: SettingItem[] }[]
   run: { maxWallSeconds: number; fields: string[]; steady: boolean }
+  monitors?: { title: string }[]
   results: {
     defaultField: string
     fields: Record<string, { label: string; unit: string }>
