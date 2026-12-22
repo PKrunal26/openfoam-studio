@@ -47,9 +47,16 @@ Parameters:
     Type: String
     Default: ''
     Description: Object key of the engine binary in EngineBucket.
+  VtkWasmKey:
+    Type: String
+    Default: ''
+    Description: >-
+      Object key in EngineBucket of the tested VTK.wasm archive. Empty = the
+      build downloads whatever upstream calls latest that morning.
 
 Conditions:
   HasEngine: !Not [!Equals [!Ref EngineBucket, '']]
+  HasVtkWasm: !And [!Condition HasEngine, !Not [!Equals [!Ref VtkWasmKey, '']]]
 
 Resources:
   InstanceRole:
@@ -77,6 +84,12 @@ Resources:
                 - Effect: Allow
                   Action: s3:GetObject
                   Resource: !Sub arn:aws:s3:::${EngineBucket}/${EngineKey}
+                - !Ref AWS::NoValue
+              - !If
+                - HasVtkWasm
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource: !Sub arn:aws:s3:::${EngineBucket}/${VtkWasmKey}
                 - !Ref AWS::NoValue
 
   InstanceProfile:
@@ -163,6 +176,10 @@ Resources:
             if [ -n "${EngineBucket}" ]; then
               aws s3 cp --region ${AWS::Region} "s3://${EngineBucket}/${EngineKey}" /opt/ofs/classroom/engine/foam-engine
               chmod 755 /opt/ofs/classroom/engine/foam-engine
+            fi
+            # Optional tested VTK.wasm runtime, so the site does not change overnight.
+            if [ -n "${EngineBucket}" ] && [ -n "${VtkWasmKey}" ]; then
+              aws s3 cp --region ${AWS::Region} "s3://${EngineBucket}/${VtkWasmKey}" /opt/ofs/classroom/engine/vtk-wasm32-emscripten.tar.gz
             fi
             docker build -f /opt/ofs/classroom/Dockerfile -t ofs-classroom /opt/ofs
 

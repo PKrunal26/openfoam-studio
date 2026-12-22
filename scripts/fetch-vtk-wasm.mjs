@@ -10,6 +10,12 @@
 // gzipped copy with Content-Encoding: compressing 85 MB per request would be
 // absurd on a machine shared by a class.
 //
+// "latest" is rebuilt upstream every few days, and the demo server rebuilds the
+// site every morning, so a server that downloads it can change overnight. To
+// hold a runtime that has been tested, put its archive at
+// classroom/engine/vtk-wasm32-emscripten.tar.gz (or point OFS_VTK_WASM_BUNDLE at
+// it): it is used instead of a download.
+//
 //   node scripts/fetch-vtk-wasm.mjs          download if missing
 //   node scripts/fetch-vtk-wasm.mjs --force  download again
 import fs from 'node:fs'
@@ -19,7 +25,7 @@ import zlib from 'node:zlib'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-/** Pinned: the runtime and the loader package must come from the same release. */
+/** Moves with upstream; a local archive (see above) holds it still. */
 const VERSION = 'latest'
 const BUNDLE = `https://raw.githubusercontent.com/Kitware/vtk-wasm/dist/${VERSION}/vtk-wasm32-emscripten.tar.gz`
 const BASE_NAME = 'vtkWebAssembly'
@@ -27,6 +33,7 @@ const BASE_NAME = 'vtkWebAssembly'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const target = path.join(root, 'classroom', 'web', 'public', 'vtk-wasm')
 const force = process.argv.includes('--force')
+const heldBundle = process.env.OFS_VTK_WASM_BUNDLE || path.join(root, 'classroom', 'engine', 'vtk-wasm32-emscripten.tar.gz')
 
 const glue = path.join(target, `${BASE_NAME}.mjs`)
 const binary = path.join(target, `${BASE_NAME}.wasm.gz`)
@@ -37,11 +44,16 @@ if (!force && fs.existsSync(glue) && fs.existsSync(binary)) {
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vtk-wasm-'))
 try {
-  console.log(`vtk-wasm: downloading ${BUNDLE}`)
-  const response = await fetch(BUNDLE)
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
   const archive = path.join(work, 'bundle.tar.gz')
-  fs.writeFileSync(archive, Buffer.from(await response.arrayBuffer()))
+  if (fs.existsSync(heldBundle)) {
+    console.log(`vtk-wasm: using ${heldBundle}`)
+    fs.copyFileSync(heldBundle, archive)
+  } else {
+    console.log(`vtk-wasm: downloading ${BUNDLE}`)
+    const response = await fetch(BUNDLE)
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+    fs.writeFileSync(archive, Buffer.from(await response.arrayBuffer()))
+  }
 
   execFileSync('tar', ['xzf', archive, '-C', work], { stdio: 'inherit' })
   const source = path.join(work, `${BASE_NAME}.wasm`)

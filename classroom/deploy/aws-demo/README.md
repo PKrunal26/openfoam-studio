@@ -41,6 +41,11 @@ a month) and lets the server copy it into its image at boot. The instance role
 can read only that one object. Without the variable the stack keeps its current
 setting; an empty `EngineBucket` means OpenFOAM only.
 
+Add `OFS_VTK_WASM_BUNDLE=/path/to/vtk-wasm32-emscripten.tar.gz` to the same
+command to hold the viewer's VTK.wasm runtime (contour lines, iso-surfaces,
+tubes) at an archive that has been tested. Without it each morning's build
+downloads whatever upstream calls latest.
+
 ## Security
 
 - Inbound: none. No security-group rules, no SSH key; shell via Session Manager.

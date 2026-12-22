@@ -7,7 +7,9 @@
 # Optional Rust engine: OFS_ENGINE_BINARY=/path/to/foam-engine (a Linux x86-64
 # bookworm build, see classroom/engine/README.md) uploads it to a private S3
 # bucket in this account and turns the engine choice on. Without it the stack
-# keeps whatever engine it had (or none).
+# keeps whatever engine it had (or none). With it, OFS_VTK_WASM_BUNDLE=/path/to/
+# vtk-wasm32-emscripten.tar.gz also holds the viewer's filter runtime at that
+# tested archive; otherwise every morning's build downloads the latest one.
 #
 # Needs: aws CLI signed in (aws login), cloudflared signed in (~/.cloudflared/cert.pem),
 # and classroom/.env (class + instructor codes, created by host-mac.sh).
@@ -82,6 +84,13 @@ if [ -n "${OFS_ENGINE_BINARY:-}" ]; then
   aws s3 cp --region "$REGION" "$OFS_ENGINE_BINARY" "s3://$BUCKET/$KEY" >/dev/null
   echo "Engine binary uploaded to s3://$BUCKET/$KEY"
   ENGINE_ARGS=(EngineBucket="$BUCKET" EngineKey="$KEY")
+  if [ -n "${OFS_VTK_WASM_BUNDLE:-}" ]; then
+    [ -f "$OFS_VTK_WASM_BUNDLE" ] || fail "OFS_VTK_WASM_BUNDLE $OFS_VTK_WASM_BUNDLE not found"
+    VTK_KEY="vtk-wasm/$( (sha256sum "$OFS_VTK_WASM_BUNDLE" 2>/dev/null || shasum -a 256 "$OFS_VTK_WASM_BUNDLE") | cut -c1-12)"
+    aws s3 cp --region "$REGION" "$OFS_VTK_WASM_BUNDLE" "s3://$BUCKET/$VTK_KEY" >/dev/null
+    echo "VTK.wasm runtime uploaded to s3://$BUCKET/$VTK_KEY"
+    ENGINE_ARGS+=(VtkWasmKey="$VTK_KEY")
+  fi
 fi
 
 echo "Deploying stack $STACK (VPC $VPC, subnets $SUBNETS, $BRANCH @ ${REF:0:9})..."

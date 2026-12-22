@@ -162,6 +162,10 @@ async function readArray(session: WasmSession, array: VtkObject): Promise<Float6
   ])
   if (!length) return new Float64Array(0)
   const pointer = await array['GetPointer'](0)
+  // Not every VTK array has memory to point at (see cellArray). Without this
+  // check a missing pointer reads as address 0, and the caller gets zeros that
+  // look like an empty result instead of an error.
+  if (!pointer) throw new Error('This VTK array has no memory to read')
   const view = (() => {
     switch (dataType) {
       case VTK_FLOAT: return session.arrays.copyFromHeap(pointer, length, Float32Array)
@@ -181,26 +185,7 @@ async function readArray(session: WasmSession, array: VtkObject): Promise<Float6
   return out
 }
 
-/**
- * VTK stores cells as an offsets/connectivity pair; vtk.js wants them run
- * together as [count, ids…]. Pure, and the shape is easy to get wrong, so it
- * is exported for its own tests.
- */
-export function packCells(offsets: ArrayLike<number>, connectivity: ArrayLike<number>): Uint32Array | undefined {
-  const numCells = offsets.length - 1
-  if (numCells <= 0) return undefined
-  const out = new Uint32Array(numCells + connectivity.length)
-  let cursor = 0
-  for (let cell = 0; cell < numCells; cell++) {
-    const start = offsets[cell]!
-    const end = offsets[cell + 1]!
-    out[cursor++] = end - start
-    for (let i = start; i < end; i++) out[cursor++] = connectivity[i]!
-  }
-  return out
-}
-
-/** The inverse: [count, ids…] back into the pair VTK takes. */
+/** [count, ids…] into the offsets/connectivity pair VTK takes. */
 export function unpackCells(cells: ArrayLike<number>): { offsets: Int32Array; connectivity: Int32Array } {
   let numCells = 0
   for (let cursor = 0; cursor < cells.length;) { numCells++; cursor += (cells[cursor] ?? 0) + 1 }
@@ -217,15 +202,24 @@ export function unpackCells(cells: ArrayLike<number>): { offsets: Int32Array; co
   return { offsets, connectivity }
 }
 
-/** Reads a cell array out of the session and packs it for the renderer. */
+/**
+ * Reads a cell array out of the session as [count, ids…], the renderer's layout.
+ *
+ * VTK is asked to write that layout itself rather than hand over its offsets
+ * and connectivity: when every cell has the same size (all triangles, all line
+ * segments) it keeps the offsets as a formula, `vtkAffineArray`, which has no
+ * memory behind it and so cannot be copied from the heap.
+ */
 async function cellArray(session: WasmSession, cells: VtkObject | null): Promise<Uint32Array | undefined> {
   if (!cells) return undefined
-  const offsetsArray = session.wrap(await cells['GetOffsetsArray']())
-  const connectivityArray = session.wrap(await cells['GetConnectivityArray']())
-  if (!offsetsArray || !connectivityArray) return undefined
-  const offsets = await readArray(session, offsetsArray)
-  const connectivity = await readArray(session, connectivityArray)
-  return packCells(offsets, connectivity)
+  const packed = session.vtk['vtkIdTypeArray']!()
+  try {
+    await cells['ExportLegacyFormat'](packed)
+    const values = await readArray(session, packed)
+    return values.length ? Uint32Array.from(values) : undefined
+  } finally {
+    try { await packed['$delete']?.() } catch { /* already gone */ }
+  }
 }
 
 /** Copies a filter's polydata output into plain arrays. */
