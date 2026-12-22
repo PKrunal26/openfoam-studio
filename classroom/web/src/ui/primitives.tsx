@@ -41,7 +41,7 @@ export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
     <span className="flex items-center gap-2.5">
       <Mark size={size === 'lg' ? 34 : 26} />
       <span className={cn('t-title whitespace-nowrap', size === 'lg' ? 'text-[21px]' : 'text-[16.5px]')}>
-        OpenFOAM Studio <span className="font-normal text-ink-3">Classroom</span>
+        Flow <span className="font-normal text-ink-3">Classroom</span>
       </span>
     </span>
   )

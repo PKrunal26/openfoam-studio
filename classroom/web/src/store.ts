@@ -113,7 +113,7 @@ interface WorkbenchState {
   unload: () => void
   select: (selection: Selection) => void
   setValue: (paramId: string, value: Value) => Promise<void>
-  /** Which engine the next run uses (OpenFOAM 13 or the OpenFOAM Studio engine). */
+  /** Which engine the next run uses (OpenFOAM 13 or the Flow engine). */
   setEngine: (engine: EngineChoice) => Promise<void>
   resetAll: () => Promise<void>
   resetParams: (paramIds: string[]) => Promise<void>

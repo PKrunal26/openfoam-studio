@@ -1,6 +1,6 @@
 # Rust engine for the classroom
 
-The classroom can solve runs with the OpenFOAM Studio engine (`foam-engine`)
+The classroom can solve runs with the Flow engine (`foam-engine`)
 as well as with OpenFOAM 13. Students pick the engine above the Run button.
 
 The engine is built from the **private** solver repository and is never

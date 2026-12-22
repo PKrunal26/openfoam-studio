@@ -1,4 +1,4 @@
-# OpenFOAM Studio Classroom
+# Flow Classroom
 
 A website for teaching CFD with OpenFOAM. Students sign in, open a tutorial that
 is **already solved**, explore its setup and results in a browser workbench,

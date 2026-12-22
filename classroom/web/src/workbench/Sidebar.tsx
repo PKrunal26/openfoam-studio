@@ -155,7 +155,7 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
             </div>
             <Segmented<'openfoam' | 'rust'>
               label="Engine for the next run" value={engine} onChange={(value) => { if (value !== engine) void setEngine(value) }}
-              options={[{ value: 'openfoam', label: 'OpenFOAM 13' }, { value: 'rust', label: 'Studio engine' }]}
+              options={[{ value: 'openfoam', label: 'OpenFOAM 13' }, { value: 'rust', label: 'Flow engine' }]}
             />
           </div>
         )}

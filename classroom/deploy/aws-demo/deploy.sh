@@ -96,7 +96,7 @@ fi
 echo "Deploying stack $STACK (VPC $VPC, subnets $SUBNETS, $BRANCH @ ${REF:0:9})..."
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --template-file "$HERE/template.yaml" --capabilities CAPABILITY_IAM \
-  --parameter-overrides VpcId="$VPC" SubnetIds="$SUBNETS" RepoBranch="$BRANCH" RepoRef="$REF" ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} \
+  --parameter-overrides VpcId="$VPC" SubnetIds="$SUBNETS" RepoBranch="$BRANCH" RepoRef="$REF" ClassName="${OFS_DEMO_NAME:-Flow demo}" ${ENGINE_ARGS[@]+"${ENGINE_ARGS[@]}"} \
   --tags project=ofs-demo
 
 GROUP="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \

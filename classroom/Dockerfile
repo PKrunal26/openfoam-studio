@@ -1,4 +1,4 @@
-# OpenFOAM Studio Classroom: web server image.
+# Flow Classroom: web server image.
 # Build from the repository root:  docker build -f classroom/Dockerfile -t ofs-classroom .
 #
 # The server does not contain OpenFOAM. It starts solver containers through

@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  OpenFOAM Studio demo classroom: one spot server that sets itself up on boot,
+  Flow demo classroom: one spot server that sets itself up on boot,
   runs 07:30-23:00 IST, and reaches the internet only through the existing
   Cloudflare Tunnel (no inbound ports). Deploy with deploy.sh.
 
@@ -27,7 +27,7 @@ Parameters:
     Description: SSM SecureString parameters tunnel-token, class-code, instructor-code live under this path.
   ClassName:
     Type: String
-    Default: OpenFOAM Studio demo
+    Default: Flow demo
   StartCron:
     Type: String
     Default: '30 7 * * *'

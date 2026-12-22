@@ -30,7 +30,7 @@ IPv4 only while running (≈ $3). Worker and tunnel are on Cloudflare's free pla
 
 ## Rust engine (optional)
 
-Students can pick the OpenFOAM Studio engine instead of OpenFOAM 13 for a run
+Students can pick the Flow engine instead of OpenFOAM 13 for a run
 (see `classroom/engine/README.md`). The engine binary comes from the private
 solver repo, so it never goes through GitHub: build it for Debian bookworm, then
 

@@ -790,3 +790,9 @@ Use one entry per work session.
 - `classroom/web/src/viewer/views.ts` (new), `useViewer.ts`, `ViewportArea.tsx`, `classroom/tutorials/city/tutorial.json`: the 3D view assumed y is up for every case, so the city (z up) opened with its ground standing as a wall. A tutorial can now set `results.up: "z"`; the city does. The dashboard thumbnail and landing-page picture of the city were taken before this and still show it sideways: retake them with Save image.
 - New tests in `tests/unit/classroom/views.test.ts`, `tests/unit/classroom/engineChoice.test.ts` and `tests/unit/postprocess/wasmGeometry.test.ts`; they fail on the old code.
 - Verification: unit suite 412/412; `typecheck:classroom` clean; the Docker image built and run as the AWS boot script does, all seven references solved; `cfn-lint` clean; `bash -n deploy.sh` OK. All seven tutorials opened, solved and stepped through on a cloud copy with OpenFOAM 13 (four also on the second engine), contours, iso-surfaces and tubes included. The pages ran in jsdom with the real VTK.wasm runtime under Node 24, not in a browser. Nothing deployed.
+
+## 2026-12-22: The classroom is called Flow
+
+- The product name students see is now Flow: classroom header, tab titles, engine switch ("Flow engine"), engine messages and run log lines, the landing page, the night page and the demo's class name. `deploy.sh` passes `ClassName` (`OFS_DEMO_NAME`, default "Flow demo"), because a stack update otherwise keeps the old one.
+- Unchanged: domain, repository names, `OFS_*` settings, engine ids and stored data. "OpenFOAM 13" still names OpenFOAM itself. The tutorials screenshot on the landing page still shows the old name until it is retaken. The night page needs its own `wrangler deploy`.
+- Verification: unit suite 412/412; `typecheck:classroom` clean; the T-junction, dam break and city pages, opened on a cloud copy in jsdom, show the new name and nowhere the old one. Nothing deployed.

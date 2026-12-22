@@ -1,5 +1,5 @@
 /**
- * OpenFOAM Studio Classroom: multi-user web server.
+ * Flow Classroom: multi-user web server.
  *
  * Serves the SimScale-style workbench (classroom/web/dist) and a JSON API:
  * students sign in, open pre-solved tutorials, change parameters and queue
@@ -128,7 +128,7 @@ function workspaceView(student: Student, tutorial: Tutorial, workspace: Workspac
   const issues = [...resolved.issues]
   if (renderError) issues.push({ level: 'error', message: renderError })
   const engineGap = rendered?.engine === 'rust' ? rustCaseGap(rendered) : null
-  if (engineGap) issues.push({ level: 'error', message: `The OpenFOAM Studio engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.` })
+  if (engineGap) issues.push({ level: 'error', message: `The Flow engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.` })
   const reference = referenceView(tutorial)
   const runs = [reference, ...workspace.runs.map(runView)]
   const matching = rendered ? runs.find(run => run.hash === rendered.hash) : undefined
@@ -422,7 +422,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const input = await body(req)
     const engine = input['engine']
     if (engine !== undefined && engine !== 'openfoam' && engine !== 'rust') throw new HttpError(400, 'engine must be "openfoam" or "rust"')
-    if (engine === 'rust' && !rustEngine) throw new HttpError(422, 'The OpenFOAM Studio engine is not installed on this server.')
+    if (engine === 'rust' && !rustEngine) throw new HttpError(422, 'The Flow engine is not installed on this server.')
     const values = input['values'] ?? (engine !== undefined ? {} : undefined)
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new HttpError(400, 'values must be an object')
     const workspace = store.workspace(student.id, tutorial.def.id)
@@ -494,9 +494,9 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (blocking) throw new HttpError(422, blocking.message)
     if (!rendered) throw new HttpError(422, renderError ?? 'The case could not be generated')
     const engineGap = rendered.engine === 'rust' ? rustCaseGap(rendered) : null
-    if (engineGap) throw new HttpError(422, `The OpenFOAM Studio engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.`)
+    if (engineGap) throw new HttpError(422, `The Flow engine can't run this case yet: ${engineGap}. Switch to OpenFOAM 13 to run it.`)
     if (rendered.hash === referenceCases.get(tutorial.def.id)!.hash) {
-      throw new HttpError(409, `These are the reference settings: the Reference solution already shows their results. Change a setting first${rustEngine ? ', or switch the engine to solve them with the OpenFOAM Studio engine' : ''}.`)
+      throw new HttpError(409, `These are the reference settings: the Reference solution already shows their results. Change a setting first${rustEngine ? ', or switch the engine to solve them with the Flow engine' : ''}.`)
     }
     let run = workspace.runs.find(candidate => candidate.hash === rendered.hash)
     if (run) {
@@ -779,7 +779,7 @@ process.on('SIGINT', () => void shutdown())
 process.on('SIGTERM', () => void shutdown())
 
 server.listen(config.port, config.host, () => {
-  console.log(`OpenFOAM Studio Classroom: ${config.className}`)
+  console.log(`Flow Classroom: ${config.className}`)
   console.log(`  listening on http://${config.host}:${config.port}`)
   console.log(`  ${catalog.size} tutorials, ${store.listStudents().length} students, data in ${config.dataDir}`)
   console.log(rustEngine ? `  Rust engine: foam-engine ${rustEngine.version}, build ${rustEngine.build} (${rustEngine.binary})` : '  Rust engine: not installed (runs use OpenFOAM only)')

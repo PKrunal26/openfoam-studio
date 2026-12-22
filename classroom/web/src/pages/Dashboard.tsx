@@ -118,7 +118,7 @@ export function Dashboard() {
     return () => { alive = false; if (timer) clearTimeout(timer) }
   }, [])
 
-  useEffect(() => { document.title = 'OpenFOAM Studio Classroom' }, [])
+  useEffect(() => { document.title = 'Flow Classroom' }, [])
 
   return (
     <div className="flex h-full flex-col">

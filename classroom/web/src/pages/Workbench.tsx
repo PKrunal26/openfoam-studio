@@ -69,7 +69,7 @@ function RunHeader({ run, view }: { run: RunView; view: RunViewKind }) {
         <p className="t-mono hidden items-center gap-4 pr-5 text-[11.5px] whitespace-nowrap text-ink-3 @4xl:flex">
           <span>{run.result.cells?.toLocaleString() ?? '–'} cells</span>
           {run.result.finalTime != null && <span>{steady ? `${formatNumber(run.result.finalTime, 6)} iterations` : `t = ${formatNumber(run.result.finalTime, 5)} s`}</span>}
-          <span>solved in {formatDuration(run.result.durationMs)}{run.engine === 'rust' ? ' on the Studio engine' : ''}</span>
+          <span>solved in {formatDuration(run.result.durationMs)}{run.engine === 'rust' ? ' on the Flow engine' : ''}</span>
         </p>
       )}
     </div>
@@ -95,7 +95,7 @@ export function Workbench({ tutorialId }: { tutorialId: string }) {
     return () => clearInterval(timer)
   }, [anyActive, poll])
 
-  useEffect(() => { document.title = tutorial ? `${tutorial.title} · OpenFOAM Studio Classroom` : 'OpenFOAM Studio Classroom' }, [tutorial])
+  useEffect(() => { document.title = tutorial ? `${tutorial.title} · Flow Classroom` : 'Flow Classroom' }, [tutorial])
 
   if (loading || (!tutorial && !loadError)) {
     return <div className="flex h-full items-center justify-center gap-3 text-ink-3"><Spinner size={18} /> Opening tutorial</div>

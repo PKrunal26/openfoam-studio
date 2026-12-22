@@ -36,8 +36,8 @@ export async function handle(request: Request, origin: Fetcher, now: Date): Prom
 
 function unavailable(request: Request, state: 'awake' | 'asleep'): Response {
   const message = state === 'asleep'
-    ? `The OpenFOAM Studio demo is asleep. It runs ${OPEN_LABEL} to ${CLOSE_LABEL} IST and is back at ${OPEN_LABEL}.`
-    : 'The OpenFOAM Studio demo is starting up. Try again in two or three minutes.'
+    ? `The Flow demo is asleep. It runs ${OPEN_LABEL} to ${CLOSE_LABEL} IST and is back at ${OPEN_LABEL}.`
+    : 'The Flow demo is starting up. Try again in two or three minutes.'
   const headers = { 'Cache-Control': 'no-store', 'Retry-After': '120' }
   if (new URL(request.url).pathname.startsWith('/api/')) {
     return Response.json({ error: message }, { status: 503, headers })
@@ -52,7 +52,7 @@ function page(state: 'awake' | 'asleep', message: string): string {
   const refresh = state === 'awake' ? '<meta http-equiv="refresh" content="60">' : ''
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${refresh}<title>OpenFOAM Studio demo</title>
+${refresh}<title>Flow demo</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f5f1;color:#1f2328;
        font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
@@ -64,7 +64,7 @@ ${refresh}<title>OpenFOAM Studio demo</title>
 <body><main>
   <h1>${state === 'asleep' ? 'Demo is asleep' : 'Demo is starting'}</h1>
   <p>${message}</p>
-  <p><a href="https://github.com/PKrunal26/openfoam-studio#readme">Get OpenFOAM Studio</a></p>
+  <p><a href="https://github.com/PKrunal26/openfoam-studio#readme">Get Flow</a></p>
 </main></body></html>`
 }
 

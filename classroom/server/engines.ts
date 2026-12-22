@@ -2,7 +2,7 @@
  * Engines a classroom run can use.
  *
  *  openfoam — Foundation OpenFOAM 13 in Docker (always offered).
- *  rust     — the OpenFOAM Studio Rust engine, one executable built from the
+ *  rust     — the Flow engine, one executable built from the
  *             private solver repository. It is never committed here: the
  *             server looks for it at OFS_RUST_ENGINE, else
  *             classroom/engine/foam-engine, and offers the choice only when
@@ -50,7 +50,7 @@ export function engineOptions(): EngineOption[] {
   return [
     { id: 'openfoam', label: 'OpenFOAM 13', detail: 'Foundation OpenFOAM 13, run in a container.', available: true },
     {
-      id: 'rust', label: 'OpenFOAM Studio engine',
+      id: 'rust', label: 'Flow engine',
       detail: rustEngine
         ? `Our own solver, written in Rust (v${rustEngine.version}). Runs incompressible flow (laminar, k-epsilon, k-omega SST) and laminar two-phase flow. No OpenFOAM involved.`
         : 'Not installed on this server.',
@@ -60,5 +60,5 @@ export function engineOptions(): EngineOption[] {
 }
 
 export function engineLabel(engine: EngineChoice): string {
-  return engine === 'rust' ? 'OpenFOAM Studio engine' : 'OpenFOAM 13'
+  return engine === 'rust' ? 'Flow engine' : 'OpenFOAM 13'
 }

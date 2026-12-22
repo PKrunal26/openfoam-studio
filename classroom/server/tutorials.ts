@@ -252,7 +252,7 @@ export function validateOverride(tutorial: Tutorial, relPath: string, content: s
   return normalized
 }
 
-/** Which solver runs a case: OpenFOAM 13 in Docker, or the OpenFOAM Studio Rust engine. */
+/** Which solver runs a case: OpenFOAM 13 in Docker, or the Flow engine. */
 export type EngineChoice = 'openfoam' | 'rust'
 
 export interface RenderedCase {

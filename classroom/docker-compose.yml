@@ -1,4 +1,4 @@
-# OpenFOAM Studio Classroom: one-machine deployment.
+# Flow Classroom: one-machine deployment.
 #
 #   cp classroom/.env.example classroom/.env     # then edit it
 #   docker compose -f classroom/docker-compose.yml --env-file classroom/.env up -d --build

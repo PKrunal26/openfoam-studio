@@ -393,7 +393,7 @@ export async function runPipeline(options: {
     }
     base.converged = /solution converged in/i.test(solve.text)
     if (rust && tutorial.def.monitors?.length) {
-      emit(`\nNo ${tutorial.def.monitors.map(monitor => monitor.title.toLowerCase()).join(' or ')} plot for this run: it comes from OpenFOAM function objects, which the OpenFOAM Studio engine does not run yet. The flow solution itself is complete.`)
+      emit(`\nNo ${tutorial.def.monitors.map(monitor => monitor.title.toLowerCase()).join(' or ')} plot for this run: it comes from OpenFOAM function objects, which the Flow engine does not run yet. The flow solution itself is complete.`)
     }
 
     hooks?.onStage?.('export')
@@ -425,7 +425,7 @@ export async function runPipeline(options: {
     }
 
     const seed = tutorial.def.results.streamlines
-    if (seed && rust) emit('\nStreamlines are traced in the browser for runs on the OpenFOAM Studio engine.')
+    if (seed && rust) emit('\nStreamlines are traced in the browser for runs on the Flow engine.')
     if (seed && !rust) {
       try { await traceStreamlines(seed, selected) }
       catch (error) {
@@ -499,7 +499,7 @@ function turbulenceGap(momentumTransport: string): string | null {
 
 /** Student-facing reason a case cannot run on the engine. */
 function rustRefusal(reason: string): string {
-  return `The OpenFOAM Studio engine can't run this case yet: ${reason.trim().replace(/\.$/, '')}. Nothing was run. Switch the engine to OpenFOAM 13 to run it.`
+  return `The Flow engine can't run this case yet: ${reason.trim().replace(/\.$/, '')}. Nothing was run. Switch the engine to OpenFOAM 13 to run it.`
 }
 
 /**

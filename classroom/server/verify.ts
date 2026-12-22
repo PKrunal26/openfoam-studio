@@ -3,7 +3,7 @@
  *
  *   npm run classroom:verify              all tutorials
  *   npm run classroom:verify -- cavity    only the named ones
- *   npm run classroom:verify -- --engine=rust      on the OpenFOAM Studio engine
+ *   npm run classroom:verify -- --engine=rust      on the Flow engine
  *   npm run classroom:verify -- --engine=both      on both engines
  *   npm run classroom:verify -- --defaults-only    reference settings only
  *   npm run classroom:verify -- --keep             keep the results directory

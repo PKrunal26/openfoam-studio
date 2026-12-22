@@ -195,7 +195,7 @@ export function ConvergenceView({ run }: { run: RunView }) {
             ))}
             {run.engine === 'rust' && !data.live && data.monitors.length === 0 && !!tutorial.monitors?.length && (
               <p className="max-w-[720px] border-t pt-5 text-[13px] leading-relaxed text-ink-3">
-                No {tutorial.monitors.map((monitor) => monitor.title.toLowerCase()).join(' or ')} plot for this run: the Studio engine does not record it yet. The flow solution is complete. To see the plot, run the same settings on OpenFOAM 13.
+                No {tutorial.monitors.map((monitor) => monitor.title.toLowerCase()).join(' or ')} plot for this run: the Flow engine does not record it yet. The flow solution is complete. To see the plot, run the same settings on OpenFOAM 13.
               </p>
             )}
             <p className="max-w-[720px] border-t pt-5 text-[13px] leading-relaxed text-ink-3">
