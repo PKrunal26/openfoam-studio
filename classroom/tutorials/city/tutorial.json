@@ -3,7 +3,7 @@
   "order": 7,
   "title": "Wind around buildings",
   "subtitle": "Air flowing through a block of a city",
-  "summary": "Wind arrives over open ground and meets a group of buildings. It speeds up between them, separates at the corners and leaves a slow wake behind each block. A fully three-dimensional steady RANS case meshed around real building geometry with snappyHexMesh.",
+  "summary": "Wind through a group of buildings in 3D, meshed from a surface model with snappyHexMesh.",
   "difficulty": "Advanced",
   "analysisType": "Incompressible",
   "solver": "incompressibleFluid",
@@ -255,7 +255,6 @@
           "id": "turbulence",
           "label": "Turbulence",
           "icon": "model",
-          "description": "Steady RANS with wall functions on the ground and the buildings.",
           "files": [
             "constant/momentumTransport"
           ],
@@ -278,7 +277,6 @@
           "id": "fluid",
           "label": "Air",
           "icon": "fluid",
-          "description": "Newtonian fluid with constant kinematic viscosity.",
           "files": [
             "constant/physicalProperties"
           ],
@@ -304,7 +302,6 @@
           "id": "initial",
           "label": "Initial conditions",
           "icon": "initial",
-          "description": "Still air, which the wind then fills the site from.",
           "files": [
             "0/U",
             "0/p",
@@ -338,7 +335,6 @@
           "patches": [
             "inlet"
           ],
-          "description": "Uniform wind into the site (+x).",
           "files": [
             "0/U",
             "0/k",
@@ -371,7 +367,7 @@
           "patches": [
             "outlet"
           ],
-          "description": "Fixed pressure, with air allowed back in if the wake needs it.",
+          "description": "Air may re-enter if the wake needs it.",
           "files": [
             "0/U",
             "0/p"
@@ -394,7 +390,6 @@
           "patches": [
             "buildings"
           ],
-          "description": "The meshed building surfaces: no-slip with wall functions.",
           "files": [
             "0/U",
             "0/k",
@@ -419,7 +414,7 @@
           "patches": [
             "ground"
           ],
-          "description": "The street surface, treated as a smooth wall.",
+          "description": "Treated as a smooth wall.",
           "files": [
             "0/U",
             "0/nut"
@@ -458,7 +453,6 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "Steady SIMPLE pressure-velocity coupling with under-relaxation.",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"

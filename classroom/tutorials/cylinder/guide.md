@@ -2,7 +2,7 @@
 
 A uniform stream flows past a circular cylinder. At very low speed the wake is steady and symmetric. Above a Reynolds number of about 47 it becomes unstable: vortices peel off the top and bottom alternately and drift downstream in two rows, the **von Kármán vortex street**.
 
-The same mechanism makes cables hum in the wind and once brought down bridges.
+The same mechanism makes cables hum in the wind, and tall chimneys and masts are designed against it.
 
 ### What you will learn
 
@@ -42,7 +42,7 @@ Open **Run 1** from the Runs list (the **Fields** tab) and press **play**. The r
 
 - **Velocity magnitude** shows the wake swinging from side to side.
 - **Pressure** shows each vortex as a low-pressure core.
-- Turn on **Velocity vectors** and step through one cycle frame by frame.
+- Set **Velocity overlay** to **Arrows** and step through one cycle frame by frame.
 
 Open the **Convergence** tab and scroll to **Force coefficients**.
 
@@ -63,7 +63,7 @@ Set the viscosity to `0.03` (Re ≈ 33) and run.
 
 Run Re = 60, 100 and 200 (ν = 0.0167, 0.01, 0.005). For each, measure the period from the lift curve.
 
-Plot St against Re and compare with Roshko's formula. This is how the original correlation was made, with a wind tunnel instead of a browser.
+Plot St against Re and compare with Roshko's formula.
 
 ## Exercise 3: numerical diffusion kills the vortex street
 
@@ -79,11 +79,5 @@ Imagine you only had the upwind result. How could you have found out that it was
 ## Exercise 4: time accuracy
 
 Run the reference case with **Time scheme → backward** (second order) and with **Maximum Courant number → 2**. How do the Strouhal number and the lift amplitude react to each change?
-
-## What you have learned
-
-- Some flows have no steady state; the transient *is* the answer.
-- Function objects turn fields into engineering quantities while the solver runs.
-- Validation means comparing a number you computed with one somebody measured.
 
 Next: **Heated cavity** adds temperature and buoyancy.

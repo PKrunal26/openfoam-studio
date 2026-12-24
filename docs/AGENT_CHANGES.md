@@ -802,3 +802,18 @@ Use one entry per work session.
 - `classroom/web/src/viewer/useViewer.ts`, `sceneItems.ts` (new), `renderer/lib/vtk/ResultsEngine.ts`: contours and iso-surfaces are added to the 3D view when their filter returns, and were never written into the hook's own list of drawn items, so switching them off left them on screen until a reload. The clean-up now asks the renderer which items it holds (`itemIds()`). Particles stay with their animation loop.
 - New test: `tests/unit/classroom/sceneItems.test.ts`.
 - Verification: unit suite 415/415; `typecheck:classroom` and `typecheck:renderer` clean; in a real browser on a local copy, contours (cavity) and iso-surfaces (pipe junction, city) turn on and off, and particles still draw and clear.
+
+## 2026-12-24: No more reddish line in Viridis results
+
+- `renderer/lib/vtk/colorFunction.ts` (new), `colormaps.ts`, `ResultsEngine.ts`, `colormapSamples.ts`: vtk.js marks its Viridis preset as "Diverging", so just above the middle it blended two neighboring greens through a pale, reddish midpoint. That drew a line across the heated cavity wherever the temperature passed that value. Viridis now blends in RGB. The 3D view and the legend share one function for this.
+- New test: `tests/unit/postprocess/colorFunction.test.ts` (failed on Viridis before the fix).
+- Verification: unit suite 420/420; `typecheck:classroom` and `typecheck:renderer` clean; all four palettes checked in a real browser on the heated cavity, and Viridis on the city.
+
+## 2026-12-24 — Classroom site: layout, text and landing page
+
+- Runs list sits outside the setup scroller, so it is visible on a laptop. The settings panel moves above the view, and the guide floats over it, on narrow screens; phones get a short message instead of a lesson (`cls-stage`, `cls-inspector`, `cls-guide` in `classroom/web/src/styles.css`, `ui/useMediaQuery.ts`). The model is framed again when the guide opens or closes, and the legend no longer covers the toolbar in narrow views.
+- Solver noise next to a real range shows as 0 (`viewer/range.ts`). The instructor table is only green once a run was solved (`pages/progress.ts`). The guide's last button closes the guide.
+- Cut text that repeated what the screen already shows, shortened the card summaries, dropped the closing "What you have learned" sections, and corrected control names in the guides. The cylinder guide no longer says vortex shedding brought down bridges.
+- Backward-facing step: the relaxation factor stops at 0.95, because OpenFOAM diverges at 0.98.
+- Landing page: rewritten, mentions the Flow engine, instructor link goes to `/admin`, new pictures (city upright, current name).
+- Tests: `tests/unit/classroom/copy.test.ts`, `display.test.ts`.

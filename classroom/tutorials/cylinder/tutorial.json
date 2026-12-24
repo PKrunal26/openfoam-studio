@@ -3,7 +3,7 @@
   "order": 5,
   "title": "Flow around a cylinder",
   "subtitle": "Laminar vortex shedding and the von Kármán vortex street",
-  "summary": "Uniform flow meets a circular cylinder. Above a Reynolds number of about 47 the wake becomes unstable and sheds vortices alternately from each side. You will measure drag, lift and the shedding frequency, and see how numerics can suppress real physics.",
+  "summary": "Vortices shed from alternate sides of a cylinder. Measure drag, lift and the shedding frequency.",
   "difficulty": "Advanced",
   "analysisType": "Incompressible",
   "solver": "incompressibleFluid",
@@ -335,7 +335,6 @@
           "patches": [
             "inlet"
           ],
-          "description": "Uniform free stream in +x.",
           "files": [
             "0/U",
             "0/p"
@@ -407,7 +406,7 @@
           "patches": [
             "cylinder"
           ],
-          "description": "No-slip wall. Drag and lift are integrated over this patch.",
+          "description": "Drag and lift are integrated over this patch.",
           "files": [
             "0/U",
             "0/p",
@@ -431,7 +430,6 @@
           "patches": [
             "frontAndBack"
           ],
-          "description": "Empty patches make the case two-dimensional.",
           "rows": [
             {
               "label": "Type",
@@ -448,7 +446,6 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "Time and convection discretisation decide how much numerical diffusion the wake sees.",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"
@@ -473,7 +470,7 @@
           "id": "control",
           "label": "Simulation control",
           "icon": "control",
-          "description": "Adaptive time step; force coefficients are recorded every step.",
+          "description": "Force coefficients are recorded every step.",
           "files": [
             "system/controlDict"
           ],
@@ -504,7 +501,7 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "Twelve blocks: an O-grid wrapped around the cylinder with cells clustered at the wall, and a stretched wake region.",
+          "description": "An O-grid wraps the cylinder, with cells clustered at the wall.",
           "files": [
             "system/blockMeshDict"
           ],

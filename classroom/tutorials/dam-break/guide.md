@@ -2,7 +2,7 @@
 
 A column of water stands against the left wall of a tank, held by an imaginary dam. At t = 0 the dam vanishes. The water collapses, races across the floor, hits a small obstacle and throws a tongue of water at the far wall.
 
-This is OpenFOAM's classic `damBreak` case and your first simulation with two fluids.
+This is OpenFOAM's classic `damBreak` case.
 
 ### What you will learn
 
@@ -39,7 +39,7 @@ The front of the collapsing column moves at roughly twice the characteristic spe
 Open **Run 1** from the Runs list (the **Fields** tab). Yellow is water, dark purple is air.
 
 - Press **play**. Follow the front along the floor, the impact on the obstacle at about t = 0.2 s and the splash against the right wall.
-- Switch to **Velocity** and turn on **Velocity vectors** near the impact.
+- Switch to **Velocity** and set **Velocity overlay** to **Arrows** to see the impact.
 - Switch to **p_rgh** at the moment of impact. Where is the pressure highest?
 
 Open the **Convergence** tab and look at the **maximum Courant number**: the solver holds it just under 1 by changing the time step.
@@ -75,11 +75,5 @@ Set the **liquid kinematic viscosity** to `0.005` (five thousand times water) an
 3. In **Numerics**, set **Interface compression** to 0 and run on the reference mesh. The interface smears over several cells.
 
 > A VoF result never becomes fully mesh-independent in the splashing phase: every refinement reveals smaller structures. Global quantities, such as the front arrival time, do converge.
-
-## What you have learned
-
-- VoF tracks a free surface with one extra scalar, the phase fraction.
-- `setFields` builds initial conditions that are not uniform.
-- Courant-limited adaptive time stepping keeps a violent flow stable.
 
 Next: **Pipe junction flow** moves to three dimensions.

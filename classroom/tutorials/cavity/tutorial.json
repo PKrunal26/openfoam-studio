@@ -3,7 +3,7 @@
   "order": 1,
   "title": "Lid-driven cavity",
   "subtitle": "Laminar flow in a square cavity driven by a moving lid",
-  "summary": "The classic first CFD case. A square box of fluid is set in motion by its top wall sliding sideways. You will meet every part of an OpenFOAM case: mesh, boundary conditions, fluid properties, time control and numerical schemes.",
+  "summary": "A square box of fluid driven by its sliding top wall. The simplest complete OpenFOAM case.",
   "difficulty": "Beginner",
   "analysisType": "Incompressible",
   "solver": "incompressibleFluid",
@@ -44,8 +44,7 @@
       "type": "number",
       "default": 1,
       "min": 0.01,
-      "max": 10,
-      "help": "Speed of the top wall in the +x direction."
+      "max": 10
     },
     {
       "id": "nu",
@@ -192,7 +191,7 @@
           "id": "fluid",
           "label": "Fluid",
           "icon": "fluid",
-          "description": "A Newtonian fluid with constant kinematic viscosity. incompressibleFluid solves for kinematic pressure p/ρ, so density does not appear.",
+          "description": "incompressibleFluid solves for kinematic pressure p/ρ, so density does not appear.",
           "files": [
             "constant/physicalProperties"
           ],
@@ -218,7 +217,7 @@
           "id": "turbulence",
           "label": "Turbulence",
           "icon": "model",
-          "description": "At these Reynolds numbers the flow is laminar, so no turbulence model is used.",
+          "description": "Laminar at these Reynolds numbers, so no turbulence model is used.",
           "files": [
             "constant/momentumTransport"
           ],
@@ -238,7 +237,7 @@
           "id": "initial",
           "label": "Initial conditions",
           "icon": "initial",
-          "description": "The fluid starts at rest; the lid impulsively starts moving at t = 0.",
+          "description": "At rest. The lid starts moving at t = 0.",
           "files": [
             "0/U",
             "0/p"
@@ -266,7 +265,6 @@
           "patches": [
             "movingWall"
           ],
-          "description": "The top wall slides in +x and drags the fluid with it.",
           "files": [
             "0/U",
             "0/p"
@@ -292,7 +290,6 @@
           "patches": [
             "fixedWalls"
           ],
-          "description": "Left, right and bottom walls. The fluid sticks to them.",
           "files": [
             "0/U",
             "0/p"
@@ -336,7 +333,6 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "Discretisation schemes (fvSchemes) and the pressure-velocity coupling (fvSolution).",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"
@@ -372,7 +368,6 @@
           "id": "control",
           "label": "Simulation control",
           "icon": "control",
-          "description": "Time stepping and output, written to system/controlDict.",
           "files": [
             "system/controlDict"
           ],
@@ -395,7 +390,6 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "A uniform block-structured mesh from blockMesh.",
           "files": [
             "system/blockMeshDict"
           ],

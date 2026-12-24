@@ -1,10 +1,7 @@
 // RGB samples of a colormap for drawing HTML/CSS legends that match the
-// viewport exactly. Uses the same vtk.js presets as ResultsEngine, so this is
-// the one other module (besides the engine) that imports vtk.js color classes.
+// viewport exactly: both get their color function from colorFunction.ts.
 
-import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction'
-import vtkColorMaps from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction/ColorMaps'
-import { colormapPreset } from './colormaps'
+import { newColorFunction } from './colorFunction'
 
 const cache = new Map<string, [number, number, number][]>()
 
@@ -13,10 +10,7 @@ export function sampleColormap(id: string, count = 32): [number, number, number]
   const key = `${id}:${count}`
   const cached = cache.get(key)
   if (cached) return cached
-  const ctf = vtkColorTransferFunction.newInstance()
-  ctf.applyColorMap(vtkColorMaps.getPresetByName(colormapPreset(id)))
-  ctf.setMappingRange(0, 1)
-  ctf.updateRange()
+  const ctf = newColorFunction(id, [0, 1])
   const out: [number, number, number][] = []
   const rgb = [0, 0, 0]
   for (let i = 0; i < count; i++) {

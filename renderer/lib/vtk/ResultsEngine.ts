@@ -13,14 +13,13 @@ import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper'
 import vtkPolyData from '@kitware/vtk.js/Common/DataModel/PolyData'
 import vtkDataArray from '@kitware/vtk.js/Common/Core/DataArray'
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction'
-import vtkColorMaps from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction/ColorMaps'
 import vtkScalarBarActor from '@kitware/vtk.js/Rendering/Core/ScalarBarActor'
 import vtkAxesActor from '@kitware/vtk.js/Rendering/Core/AxesActor'
 import vtkOrientationMarkerWidget from '@kitware/vtk.js/Interaction/Widgets/OrientationMarkerWidget'
 import vtkGlyph3DMapper from '@kitware/vtk.js/Rendering/Core/Glyph3DMapper'
 import vtkArrowSource from '@kitware/vtk.js/Filters/Sources/ArrowSource'
 import vtkCellPicker from '@kitware/vtk.js/Rendering/Core/CellPicker'
-import { colormapPreset } from './colormaps'
+import { applyColormap } from './colorFunction'
 import { attachContextLossListeners, getRenderingCanvas, hasUsable3DContext, type ContextLossHandlers } from './webgl'
 
 export type RepresentationMode = 'surface' | 'surfaceEdges' | 'wireframe' | 'points'
@@ -314,9 +313,7 @@ export class ResultsEngine {
       polyData.getPointData().setScalars(
         vtkDataArray.newInstance({ name: 'scalars', values: props.scalars, numberOfComponents: 1 }),
       )
-      ctf.applyColorMap(vtkColorMaps.getPresetByName(colormapPreset(props.colormap)))
-      ctf.setMappingRange(props.range[0], props.range[1])
-      ctf.updateRange()
+      applyColormap(ctf, props.colormap, props.range)
       mapper.setLookupTable(ctf)
       mapper.setUseLookupTableScalarRange(true)
       mapper.setScalarVisibility(true)

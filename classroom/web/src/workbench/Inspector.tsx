@@ -6,13 +6,14 @@ import type { DerivedDef, ParamDef, Value } from '@c/api'
 import { findItem, useViewerInfo, useWorkbench, type DisplayState } from '@c/store'
 import { Notice, Segmented, Select, Slider, Switch, cn, formatNumber } from '@c/ui/primitives'
 import { loadState, onLoadState, type LoadState } from '@/lib/wasm/session'
+import { snapToZero } from '@c/viewer/range'
 import { ItemIcon, SECTION_LABELS } from './icons'
 
 // ── Frame ────────────────────────────────────────────────────────────────────
 
-function Frame({ eyebrow, title, onClose, children, footer }: { eyebrow: string; title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode }) {
+function Frame({ eyebrow, title, onClose, children }: { eyebrow: string; title: string; onClose?: () => void; children: ReactNode }) {
   return (
-    <aside className="flex h-full w-[328px] shrink-0 flex-col border-r" aria-label={title}>
+    <aside className="cls-inspector flex shrink-0 flex-col" aria-label={title}>
       <header className="flex shrink-0 items-start gap-2 px-5 pb-4 pt-5">
         <div className="min-w-0 flex-1">
           <p className="t-eyebrow">{eyebrow}</p>
@@ -21,7 +22,6 @@ function Frame({ eyebrow, title, onClose, children, footer }: { eyebrow: string;
         {onClose && <button type="button" aria-label="Close" title="Close" className="-mr-1.5 -mt-1 flex h-8 w-8 items-center justify-center text-ink-3 hover:bg-wash hover:text-ink" onClick={onClose}><X size={17} /></button>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">{children}</div>
-      {footer && <footer className="shrink-0 border-t px-5 py-2.5 font-mono text-[11px] text-ink-3">{footer}</footer>}
     </aside>
   )
 }
@@ -133,7 +133,7 @@ export function SetupInspector({ itemId }: { itemId: string }) {
   const overridden = (item.files ?? []).filter((file) => workspace.overrides.includes(file))
 
   return (
-    <Frame eyebrow={SECTION_LABELS[section.node]} title={item.label} onClose={() => select({ kind: 'geometry' })} footer="Changes save automatically">
+    <Frame eyebrow={SECTION_LABELS[section.node]} title={item.label} onClose={() => select({ kind: 'geometry' })}>
       {item.description && <p className="text-[13.5px] leading-relaxed text-ink-2">{item.description}</p>}
 
       {overridden.length > 0 && (
@@ -219,7 +219,6 @@ export function GeometryInspector() {
         <Fact label="Dimension" value={tutorial.dimension} />
         <Fact label="Solver module" value={tutorial.solver} />
       </Block>
-      <p className="mt-6 text-[12.5px] leading-snug text-ink-3">Hover a patch to find it on the model. Click one to open its boundary condition.</p>
     </Frame>
   )
 }
@@ -295,7 +294,6 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
               label="Color range" value={display.rangeMode} onChange={(rangeMode) => setDisplay({ rangeMode })}
               options={[{ value: 'all', label: 'Whole run' }, { value: 'step', label: 'This step' }]}
             />
-            <p className="mt-1.5 text-[12.5px] leading-snug text-ink-3">{display.rangeMode === 'all' ? 'One scale for every time step, so frames can be compared.' : 'Rescaled to the values in the current step.'}</p>
           </div>
         )}
       </Block>
@@ -304,8 +302,7 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
         {is3d && (
           <>
             <Switch
-              label="Cutting plane" hint="Colours the field on one plane through the volume and fades the outside to an outline."
-              checked={display.slice} onChange={(slice) => setDisplay({ slice })}
+              label="Cutting plane" checked={display.slice} onChange={(slice) => setDisplay({ slice })}
             />
             {display.slice && (
               <Nested>
@@ -325,9 +322,6 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
 
         <Switch
           label={is3d ? 'Iso-surfaces' : 'Contour lines'}
-          hint={is3d
-            ? 'Surfaces joining every point of equal value. The outside fades so they can be seen inside the volume.'
-            : 'Lines joining every point of equal value, drawn over the field.'}
           checked={display.contours} onChange={(contours) => setDisplay({ contours })}
         />
         {display.contours && (
@@ -345,9 +339,9 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
             label="Velocity overlay" value={display.overlay} onChange={(overlay) => setDisplay({ overlay: overlay as DisplayState['overlay'] })}
             options={[
               { value: 'none', label: 'None' },
-              { value: 'arrows', label: 'Arrows', hint: 'direction and speed at mesh points' },
-              { value: 'streamlines', label: 'Streamlines', hint: 'the paths the flow follows' },
-              { value: 'particles', label: 'Moving particles', hint: 'tracers carried by the flow' },
+              { value: 'arrows', label: 'Arrows' },
+              { value: 'streamlines', label: 'Streamlines' },
+              { value: 'particles', label: 'Moving particles' },
             ]}
           />
         </div>
@@ -382,8 +376,8 @@ export function ResultsInspector({ runLabel }: { runLabel: string }) {
 
       {info.range && (
         <Block label="Range shown">
-          <Fact label="Minimum" value={formatNumber(info.range[0], 4)} unit={meta(display.field).unit !== '–' ? meta(display.field).unit : undefined} />
-          <Fact label="Maximum" value={formatNumber(info.range[1], 4)} unit={meta(display.field).unit !== '–' ? meta(display.field).unit : undefined} />
+          <Fact label="Minimum" value={formatNumber(snapToZero(info.range[0], info.range), 4)} unit={meta(display.field).unit !== '–' ? meta(display.field).unit : undefined} />
+          <Fact label="Maximum" value={formatNumber(snapToZero(info.range[1], info.range), 4)} unit={meta(display.field).unit !== '–' ? meta(display.field).unit : undefined} />
         </Block>
       )}
     </Frame>

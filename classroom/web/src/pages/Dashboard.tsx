@@ -62,7 +62,7 @@ export function ComputeStatus({ quiet }: { quiet?: boolean } = {}) {
           ? Array.from({ length: Math.max(1, status.slots) }, (_, i) => <span key={i} className={cn('h-2.5 w-2.5', i < status.running ? 'bg-v2' : 'bg-wash-2')} />)
           : <span className="h-2.5 w-2.5 bg-bad" />}
       </span>
-      <span className={cn(!status.online && 'text-bad')}>{text}</span>
+      <span className={cn('whitespace-nowrap', !status.online ? 'text-bad' : !quiet && 'hidden sm:inline')}>{text}</span>
     </span>
   )
 }
@@ -89,7 +89,7 @@ function Card({ tutorial }: { tutorial: TutorialSummary }) {
         <Blocks value={LEVEL[tutorial.difficulty] ?? 1} label={`${tutorial.difficulty} level`} />
       </div>
       <h3 className="t-title mt-2 text-[21px] decoration-primary decoration-2 underline-offset-4 group-hover:underline">{tutorial.title}</h3>
-      <p className="mt-1.5 line-clamp-3 text-[13.5px] leading-relaxed text-ink-2">{tutorial.summary}</p>
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">{tutorial.summary}</p>
       <p className="mt-3 flex items-center gap-2 font-mono text-[11.5px] text-ink-3">
         {ready ? <><span className="h-2 w-2 bg-ok" /> solved</> : solving ? <><Spinner size={12} /> solving reference</> : <><span className="h-2 w-2 bg-ink-4" /> reference not ready</>}
         <span className="text-ink-4">/</span>
@@ -133,9 +133,6 @@ export function Dashboard() {
           <p className="t-eyebrow">{info.className}</p>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
             <h1 className="t-display text-[52px]">Tutorials</h1>
-            <p className="max-w-[520px] pb-1.5 text-[15px] leading-relaxed text-ink-2">
-              Every case opens already solved. Read its setup, look at the results, then change one thing and run it again.
-            </p>
           </div>
           {error && <p className="mt-8 text-bad">{error}</p>}
           {!tutorials && !error && <div className="mt-12 flex items-center gap-3 text-ink-3"><Spinner size={16} /> Loading tutorials</div>}

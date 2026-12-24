@@ -3,7 +3,7 @@
   "order": 3,
   "title": "Dam break",
   "subtitle": "A collapsing water column, tracked with the volume-of-fluid method",
-  "summary": "A column of water is released in a tank, surges across the floor, hits an obstacle and sloshes back. Your first two-phase case: phase fraction, gravity, surface tension, setFields initialisation and adaptive time stepping.",
+  "summary": "A column of water collapses, hits an obstacle and sloshes back. Two phases, with an adaptive time step.",
   "difficulty": "Intermediate",
   "analysisType": "Multiphase (VoF)",
   "solver": "incompressibleVoF",
@@ -250,7 +250,6 @@
           "id": "gravityItem",
           "label": "Gravity",
           "icon": "model",
-          "description": "Gravity drives the whole flow. It is a uniform vector field stored in constant/g.",
           "files": [
             "constant/g"
           ],
@@ -289,7 +288,7 @@
           "id": "gas",
           "label": "Air",
           "icon": "fluid",
-          "description": "The light phase (alpha.water = 0). Fixed in this tutorial.",
+          "description": "The light phase (alpha.water = 0).",
           "files": [
             "constant/physicalProperties.air"
           ],
@@ -308,7 +307,6 @@
           "id": "interface",
           "label": "Interface",
           "icon": "fluid",
-          "description": "Surface tension acts where the two phases meet.",
           "files": [
             "constant/phaseProperties"
           ],
@@ -325,7 +323,7 @@
           "id": "initial",
           "label": "Water column",
           "icon": "initial",
-          "description": "setFields fills a box against the left wall with water before the solver starts. Everything is at rest.",
+          "description": "setFields fills this box with water before the solver starts.",
           "files": [
             "system/setFieldsDict",
             "0/alpha.water"
@@ -358,7 +356,7 @@
             "rightWall",
             "lowerWall"
           ],
-          "description": "No-slip walls. fixedFluxPressure sets the pressure gradient so that no fluid crosses the wall under gravity.",
+          "description": "fixedFluxPressure sets the pressure gradient so that no fluid crosses the wall under gravity.",
           "files": [
             "0/U",
             "0/p_rgh",
@@ -386,7 +384,7 @@
           "patches": [
             "atmosphere"
           ],
-          "description": "Open to the atmosphere: air may flow in or out, and only air enters.",
+          "description": "Anything may leave; only air can enter.",
           "files": [
             "0/U",
             "0/p_rgh",
@@ -414,7 +412,6 @@
           "patches": [
             "frontAndBack"
           ],
-          "description": "Empty patches make the case two-dimensional.",
           "rows": [
             {
               "label": "Type",
@@ -459,7 +456,6 @@
           "id": "control",
           "label": "Simulation control",
           "icon": "control",
-          "description": "The time step is adjusted automatically from the Courant number limit.",
           "files": [
             "system/controlDict"
           ],
@@ -486,7 +482,6 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "Five blocks around the obstacle from blockMesh.",
           "files": [
             "system/blockMeshDict"
           ],

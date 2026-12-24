@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { ArrowLeft, KeyRound, RefreshCw, Trash2 } from 'lucide-react'
 import { api, type AdminOverview } from '@c/api'
 import { navigate, HOME } from '@c/router'
+import { progressTone } from '@c/pages/progress'
 import { useSession, useToasts } from '@c/store'
-import { Button, Notice, Spinner, Tag, Wordmark, formatDuration, timeAgo } from '@c/ui/primitives'
+import { Button, Notice, Spinner, Tag, Wordmark, cn, formatDuration, timeAgo } from '@c/ui/primitives'
 
 function Login({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('')
@@ -166,7 +167,7 @@ export function AdminPage() {
                               const progress = student.tutorials[tutorial.id]
                               return (
                                 <td key={tutorial.id} className="t-mono py-2.5 pr-4" title={progress ? `${tutorial.title}: ${progress.succeeded} solved of ${progress.runs} runs` : `${tutorial.title}: not opened`}>
-                                  {progress ? (progress.runs ? <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-ok" />{progress.succeeded}/{progress.runs}</span> : <span className="flex items-center gap-1.5 text-ink-3"><span className="h-2 w-2 bg-line-strong" />open</span>) : <span className="text-ink-4">–</span>}
+                                  {progress ? (progress.runs ? <span className="flex items-center gap-1.5"><span className={cn('h-2 w-2', progressTone(progress) === 'solved' ? 'bg-ok' : 'bg-warn')} />{progress.succeeded}/{progress.runs}</span> : <span className="flex items-center gap-1.5 text-ink-3"><span className="h-2 w-2 bg-line-strong" />open</span>) : <span className="text-ink-4">–</span>}
                                 </td>
                               )
                             })}

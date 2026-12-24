@@ -75,7 +75,6 @@ export function JoinPage() {
         <form onSubmit={submit} className="my-auto w-full max-w-[400px] py-10">
           <p className="t-eyebrow">{info.className}</p>
           <h1 className="t-display mt-3 text-[44px]">{mode === 'new' ? 'Join the class' : 'Welcome back'}</h1>
-          <p className="mt-3 text-[15px] text-ink-2">Solved OpenFOAM cases you can open, change and run again from your browser.</p>
 
           <div className="mt-8">
             <Segmented
@@ -110,7 +109,7 @@ export function JoinPage() {
           </Button>
         </form>
         <div className="flex items-center justify-between text-[12.5px] text-ink-3">
-          <span className="font-mono">OpenFOAM 13</span>
+          <span className="font-mono">OpenFOAM 13 · Flow engine</span>
           {info.instructorEnabled && <button type="button" className="underline-offset-4 hover:text-ink hover:underline" onClick={() => navigate('/admin')}>Instructor sign-in</button>}
         </div>
       </div>

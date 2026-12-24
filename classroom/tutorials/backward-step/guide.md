@@ -56,7 +56,7 @@ Open the **Convergence** tab. The run stopped after about 140 iterations because
 - Which model predicts the longer recirculation bubble?
 - Experiments for this kind of step give a reattachment length of roughly 6 to 7 step heights. Which model is closer?
 
-> Standard k-epsilon is known to under-predict separation. This is why engineers do not trust a single turbulence model blindly.
+> Standard k-epsilon is known to under-predict separation.
 
 ## Exercise 2: first-order versus second-order
 
@@ -80,11 +80,5 @@ The residuals stop falling and hover around 5e-4. The run uses all its iteration
 ## Exercise 4: mesh sensitivity
 
 Run the reference case on the **Coarse** and **Fine** meshes and note the reattachment length and the final inlet pressure for each. If the answer still changes from medium to fine, the medium mesh is not fine enough.
-
-## What you have learned
-
-- A steady RANS simulation iterates to a solution; residuals *and* monitored quantities tell you when to stop.
-- The turbulence model is a modelling assumption that changes the answer.
-- Low-order schemes buy robustness with accuracy.
 
 Next: **Dam break** adds a second fluid and a free surface.

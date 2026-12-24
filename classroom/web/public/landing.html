@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flow</title>
-<meta name="description" content="Set up OpenFOAM in a form, run it in Docker, and read every file it wrote. With a browser classroom where the tutorials arrive already solved.">
+<meta name="description" content="Set up OpenFOAM cases in a form, run them, and read every file. With a browser classroom of seven solved CFD tutorials.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="canonical" href="https://openfoamstudio.online/">
 <meta property="og:title" content="Flow">
-<meta property="og:description" content="Set up OpenFOAM in a form, run it in Docker, and read every file it wrote.">
+<meta property="og:description" content="Set up OpenFOAM cases in a form, run them, and read every file.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://openfoamstudio.online/">
 <meta property="og:image" content="https://openfoamstudio.online/shots/hero-field.png">
@@ -123,7 +123,7 @@ h2{font-size:clamp(27px,3.1vw,38px);line-height:1.1;letter-spacing:-.026em;max-w
 .invert .btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
 .invert figcaption{color:#b6a3bf}
 .invert .shot{border-color:rgba(255,255,255,.28)}
-.gallery{display:grid;grid-template-columns:1fr;gap:26px;margin-top:46px}
+.gallery{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;margin-top:46px}
 
 /* ── closing ────────────────────────────────────────────── */
 .limits .wrap{padding-block:clamp(44px,6vw,80px)}
@@ -178,9 +178,8 @@ footer .legal{max-width:62ch;font-size:12.5px;line-height:1.6}
   <div class="wrap">
     <div>
       <h1>OpenFOAM without the dictionary files.</h1>
-      <p class="lead">Describe the flow in a form. Flow writes the case, runs OpenFOAM&nbsp;13 in
-        Docker, and shows you every file it generated. For teaching there is a browser classroom
-        where the tutorials arrive already solved.</p>
+      <p class="lead">Set up the case in a form, run it, and read every file Flow wrote. The
+        classroom runs in a browser, on OpenFOAM&nbsp;13 or our own Flow engine.</p>
       <div class="actions">
         <a class="btn btn-go" href="/classroom">Open the classroom</a>
         <a class="btn btn-ghost" href="https://github.com/PKrunal26/openfoam-studio/releases">Get the desktop app</a>
@@ -197,13 +196,10 @@ footer .legal{max-width:62ch;font-size:12.5px;line-height:1.6}
 <section class="pair">
   <div class="wrap">
     <div>
-      <h2>The case stays visible.</h2>
+      <h2>Every file is there to read and edit.</h2>
       <div class="body">
-        <p>OpenFOAM is configured by hand-editing a directory of dictionaries, and that is where
-          most people stop. Flow generates those dictionaries from the form, marks the lines your
-          settings changed, and lets you edit any of them by hand before the solver starts.</p>
-        <p>Nothing is hidden behind the interface, so what you come away knowing is OpenFOAM
-          itself rather than one more wrapper around it.</p>
+        <p>Flow writes the OpenFOAM dictionaries from the form and marks the lines your settings
+          changed. You can edit any of them by hand before the solver starts.</p>
       </div>
     </div>
     <figure>
@@ -220,42 +216,37 @@ footer .legal{max-width:62ch;font-size:12.5px;line-height:1.6}
   <div class="wrap">
     <p class="kicker">Flow for Classroom</p>
     <h2>A CFD course that runs on one small machine.</h2>
-    <p class="lead">Students sign in with a class code, open a tutorial that is already solved,
-      read how it was set up, then change one setting and re-run it on the shared server.
-      No install, no Docker, no language model and no per-student cost.</p>
+    <p class="lead">Students sign in with a class code, open a solved tutorial, change a setting and
+      run it again on the shared server. There is nothing to install.</p>
 
     <div class="facts">
       <div>
         <h3>Tutorials arrive solved</h3>
-        <p>Every tutorial is solved once when the server starts. A student's first screen is a
-          finished run they can read, not an empty case waiting to fail.</p>
+        <p>Each one is solved when the server starts, so the first thing a student sees is a finished run.</p>
       </div>
       <div>
         <h3>One solve serves the class</h3>
-        <p>A run is keyed by a hash of the case files it generates. Thirty students doing the same
-          exercise trigger one solve; the other twenty-nine get the stored result instantly.</p>
+        <p>When thirty students try the same settings, the server solves them once and everyone gets the result.</p>
       </div>
       <div>
-        <h3>Runs stay bounded</h3>
-        <p>Two to sixty seconds each, with a wall-clock limit, range-checked inputs and a fixed
-          number of solver slots behind a queue. The machine is never oversubscribed.</p>
+        <h3>Two engines</h3>
+        <p>All seven tutorials run on OpenFOAM 13. Four also run on the Flow engine, our own solver, so students can compare the two.</p>
       </div>
     </div>
 
     <div class="actions" style="margin-top:38px">
-      <a class="btn btn-go" href="/classroom">Experience it now</a>
-      <a class="btn btn-ghost" href="/classroom">Instructor sign-in</a>
+      <a class="btn btn-go" href="/classroom">Open the classroom</a>
+      <a class="btn btn-ghost" href="/admin">Instructor sign-in</a>
     </div>
 
     <div class="gallery">
       <figure>
         <div class="scroller"><img class="shot" src="/shots/tutorials.png" width="2000" height="1250" alt="The tutorials page: a grid of cards, each with a preview of its solved flow field, a title, a difficulty level and the student's own run count." loading="lazy"></div>
-        <figcaption>Seven tutorials, 2D and 3D, each with the student's own run count.</figcaption>
+        <figcaption>The seven tutorials.</figcaption>
       </figure>
       <figure>
         <div class="scroller"><img class="shot" src="/shots/workbench.png" width="2000" height="1250" alt="The workbench: a sidebar of setup steps on the left, the solution-field controls in the middle, and the coloured velocity field with a time slider on the right." loading="lazy"></div>
-        <figcaption>The workbench. Setup on the left, the field and its controls on the right,
-          and the real case files one click away.</figcaption>
+        <figcaption>Flow around a cylinder, open on its solved run.</figcaption>
       </figure>
     </div>
   </div>
@@ -266,33 +257,30 @@ footer .legal{max-width:62ch;font-size:12.5px;line-height:1.6}
     <div>
       <h2>The desktop app, for your own cases.</h2>
       <div class="body">
-        <p>Describe a supported flow problem, review the case Flow wrote, and run OpenFOAM 13
-          in Docker on your own machine. Results stay local; so does the mesh.</p>
-        <p>AI assistance is bring-your-own-key — an API key, a compatible endpoint, or a signed-in
-          Codex or Claude Code CLI. Flow never bills you for tokens because it never holds the key.</p>
+        <p>Describe a flow problem, review the case Flow wrote, and run OpenFOAM 13 in Docker on your own machine.</p>
+        <p>For AI help, use your own API key or a signed-in Codex or Claude Code CLI.</p>
         <p>macOS and Windows builds are on <a href="https://github.com/PKrunal26/openfoam-studio/releases">GitHub releases</a>.
-          Docker has to be installed and running.</p>
+          They need Docker.</p>
       </div>
     </div>
     <figure>
-      <img class="shot" src="/shots/city-field.png" width="1100" height="1109" alt="A three-dimensional city block in the viewer: grey building blocks inside a translucent domain, with wind speed coloured on a horizontal plane cutting through them." loading="lazy">
-      <figcaption>The 3D viewer, shared by both editions. Wind around a city block,
-        velocity on a cutting plane, 0 to 17.64 m/s.</figcaption>
+      <img class="shot" src="/shots/city-field.png" width="1250" height="862" alt="A three-dimensional city block in the viewer: grey building blocks inside a translucent domain, with wind speed coloured on a horizontal plane cutting through them." loading="lazy">
+      <figcaption>Wind around buildings. Velocity on a plane 10 m above the ground.</figcaption>
     </figure>
   </div>
 </section>
 
 <section class="limits">
   <div class="wrap">
-    <h2>What this is not, yet.</h2>
+    <h2>Check results before you rely on them.</h2>
     <div class="body">
-      <p>Flow is early. The validated target is a laminar incompressible lid-driven
-        cavity at Re 100; any other physics, provider or workflow needs its own release evidence
-        before you should trust a number that comes out of it.</p>
-      <p>A mesh check passing and a solver finishing are not the same thing as agreement with a
-        benchmark. Read the
+      <p>Flow is early. The tutorials use coarse meshes so they solve quickly, and only two
+        have been compared with published values: the cavity at Re 100 and the cylinder's shedding
+        frequency. A finished run is
+        not proof that the answer is right.</p>
+      <p>Read the
         <a href="https://github.com/PKrunal26/openfoam-studio/blob/main/docs/KNOWN_LIMITATIONS.md">known limitations</a>
-        before using any result to make a decision. Desktop installers are not yet signed or notarized.</p>
+        before using a result to make a decision. The desktop installers are not signed yet.</p>
       <p>Questions, or want it in a course? <a href="mailto:hello@openfoamstudio.online">hello@openfoamstudio.online</a>.</p>
     </div>
   </div>

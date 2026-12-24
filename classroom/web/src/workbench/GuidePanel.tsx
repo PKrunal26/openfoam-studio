@@ -28,7 +28,7 @@ export function GuidePanel() {
   }, [current, storageKey])
 
   return (
-    <aside className="flex h-full w-[372px] shrink-0 flex-col border-l" aria-label="Tutorial guide">
+    <aside className="cls-guide flex h-full shrink-0 flex-col border-l bg-paper" aria-label="Tutorial guide">
       {steps.length === 0 || !step ? (
         <div className="p-6 text-[14px] text-ink-2">{tutorial.summary}</div>
       ) : (
@@ -56,8 +56,8 @@ export function GuidePanel() {
           </div>
           <footer className="flex h-14 shrink-0 items-center justify-between gap-2 border-t px-4">
             <Button variant="ghost" size="sm" disabled={current === 0} onClick={() => setIndex(current - 1)}><ArrowLeft size={14} /> Back</Button>
-            <Button variant="ink" size="sm" disabled={current >= steps.length - 1} onClick={() => setIndex(current + 1)}>
-              <span className="max-w-[190px] truncate">{steps[current + 1]?.title ?? 'Done'}</span> <ArrowRight size={14} />
+            <Button variant="ink" size="sm" onClick={() => { if (steps[current + 1]) setIndex(current + 1); else setGuideOpen(false) }}>
+              <span className="max-w-[190px] truncate">{steps[current + 1]?.title ?? 'Close guide'}</span> {steps[current + 1] && <ArrowRight size={14} />}
             </Button>
           </footer>
         </>

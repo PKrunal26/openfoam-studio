@@ -46,7 +46,7 @@ Open **Run 1** from the Runs list (the **Fields** tab).
 
 - **Temperature**: the isotherms are vertical only in thin layers at the two walls. In the core they lie almost flat: the air is **stratified**, warm on top and cool below.
 - Press **play** to watch the circulation develop from still air and settle.
-- **Velocity**: the air moves fastest in narrow jets along the heated and cooled walls. The core hardly moves. Turn on **Velocity vectors** to see the direction.
+- **Velocity**: the air moves fastest in narrow jets along the heated and cooled walls. The core hardly moves. Set **Velocity overlay** to **Arrows** to see the direction.
 
 > The thin fast layers at the walls are boundary layers. Their thickness scales with Ra^(−1/4), which is why high Rayleigh numbers need finer meshes.
 
@@ -80,10 +80,4 @@ Change the **Prandtl number** to `7` (water-like) while keeping everything else.
 
 - Which is now thinner, the velocity boundary layer or the thermal one?
 
-## What you have learned
-
-- Adding heat transfer means one more field (T), one more equation (energy) and thermophysical properties.
-- In natural convection the flow and the temperature are fully coupled: each drives the other.
-- A dimensionless number, here Ra, tells you the regime before you run anything.
-
-You have now worked through incompressible, turbulent, multiphase, 3D, unsteady and thermal cases. Every OpenFOAM case you meet from here on is a variation of these.
+Next: **Wind around buildings** meshes a real surface in 3D.

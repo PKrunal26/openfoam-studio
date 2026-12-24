@@ -3,7 +3,7 @@
   "order": 4,
   "title": "Pipe junction flow",
   "subtitle": "Two air streams merging in a 3D T-junction",
-  "summary": "A side branch feeds air into a main duct. The two streams collide, the branch flow separates at the downstream corner, and the mixed flow leaves through a pressure outlet. A fully three-dimensional steady RANS case with two velocity inlets.",
+  "summary": "A side branch joins a main duct in 3D. Compare the pressure each inlet needs.",
   "difficulty": "Intermediate",
   "analysisType": "Incompressible",
   "solver": "incompressibleFluid",
@@ -280,7 +280,6 @@
           "id": "turbulence",
           "label": "Turbulence",
           "icon": "model",
-          "description": "Steady RANS with wall functions.",
           "files": [
             "constant/momentumTransport"
           ],
@@ -303,7 +302,6 @@
           "id": "fluid",
           "label": "Air",
           "icon": "fluid",
-          "description": "Newtonian fluid with constant kinematic viscosity.",
           "files": [
             "constant/physicalProperties"
           ],
@@ -329,7 +327,6 @@
           "id": "initial",
           "label": "Initial conditions",
           "icon": "initial",
-          "description": "The starting guess for the steady iteration.",
           "files": [
             "0/U",
             "0/p",
@@ -363,7 +360,6 @@
           "patches": [
             "inletMain"
           ],
-          "description": "Uniform velocity into the main duct (+x).",
           "files": [
             "0/U",
             "0/k",
@@ -396,7 +392,6 @@
           "patches": [
             "inletBranch"
           ],
-          "description": "Uniform velocity down the side branch (−y).",
           "files": [
             "0/U",
             "0/k",
@@ -429,7 +424,6 @@
           "patches": [
             "outlet"
           ],
-          "description": "Fixed static pressure at the end of the main duct.",
           "files": [
             "0/U",
             "0/p"
@@ -455,7 +449,6 @@
           "patches": [
             "walls"
           ],
-          "description": "All duct walls: no-slip with wall functions.",
           "files": [
             "0/U",
             "0/k",
@@ -483,7 +476,6 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "Steady-state SIMPLE(C) pressure-velocity coupling with under-relaxation.",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"
@@ -536,7 +528,6 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "Four hexahedral blocks from blockMesh with cubic cells.",
           "files": [
             "system/blockMeshDict"
           ],

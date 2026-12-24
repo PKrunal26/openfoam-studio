@@ -1,3 +1,4 @@
+import { snapToZero } from '@c/viewer/range'
 import { useEffect, useMemo, useRef } from 'react'
 import { Box, Camera, Grid3x3, Maximize, Pause, Play, StepBack, StepForward, ZoomIn, ZoomOut } from 'lucide-react'
 import { colormapGradient } from '@/lib/vtk/colormapSamples'
@@ -11,8 +12,7 @@ function Legend({ info, display, fields }: { info: ViewerInfo; display: DisplayS
   const vector = (info.fields.find((field) => field.name === display.field)?.numComponents ?? 1) > 1
   const component = vector ? (display.component === -1 ? ' magnitude' : ` ${'xyz'[display.component]}`) : ''
   const [lo, hi] = info.range
-  // Snap numerical noise around zero (e.g. -4e-19 for a phase fraction) to a clean 0.
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo)).map((value) => (Math.abs(value) < (hi - lo) * 1e-6 ? 0 : value))
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + t * (hi - lo)).map((value) => snapToZero(value, [lo, hi]))
   return (
     <div className="w-[280px] bg-paper/90 px-3 pb-2 pt-2.5 backdrop-blur-sm">
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -53,7 +53,7 @@ function TimeTransport({ info, steady }: { info: ViewerInfo; steady: boolean }) 
         value={info.stepIndex} onChange={(e) => setDisplay({ stepIndex: Number(e.target.value), playing: false })}
       />
       <span className="t-mono w-[92px] shrink-0 text-right text-[12px]">{label}</span>
-      <span className="t-mono w-[46px] shrink-0 pr-1.5 text-right text-[11px] text-ink-3">{info.stepIndex + 1}/{count}</span>
+      <span className="t-mono hidden w-[46px] shrink-0 pr-1.5 @2xl:inline text-right text-[11px] text-ink-3">{info.stepIndex + 1}/{count}</span>
     </div>
   )
 }
@@ -103,6 +103,17 @@ export function ViewportArea({ hidden }: { hidden: boolean }) {
     publish({ loading: info.loading, fields: info.fields, times: info.times, stepIndex: info.stepIndex, range: info.range, patches: info.patches })
   }, [info, publish])
 
+  // The guide takes a third of the view, so frame the model again when it opens or closes.
+  const guideOpen = useWorkbench((state) => state.guideOpen)
+  const guideWasOpen = useRef(guideOpen)
+  const { fit } = actions
+  useEffect(() => {
+    if (guideWasOpen.current === guideOpen) return
+    guideWasOpen.current = guideOpen
+    const timer = setTimeout(fit, 80)
+    return () => clearTimeout(timer)
+  }, [guideOpen, fit])
+
   const saveImage = async () => {
     const dataUrl = await actions.screenshot()
     if (!dataUrl) return
@@ -115,7 +126,7 @@ export function ViewportArea({ hidden }: { hidden: boolean }) {
   const viewButton = 'h-8 px-2 font-mono text-[11.5px] font-medium text-ink-2 hover:bg-wash hover:text-ink'
 
   return (
-    <div className={cn('absolute inset-0 bg-wash', hidden && 'invisible')} aria-hidden={hidden}>
+    <div className={cn('@container absolute inset-0 bg-wash', hidden && 'invisible')} aria-hidden={hidden}>
       <div ref={containerRef} className="absolute inset-0 overflow-hidden" />
 
       {!scene && (reference.status === 'running' || reference.status === 'queued'
@@ -142,10 +153,10 @@ export function ViewportArea({ hidden }: { hidden: boolean }) {
         <IconButton label="Save image" onClick={() => void saveImage()}><Camera size={15} /></IconButton>
       </div>
 
-      {mode === 'results' && <div className="absolute left-3 top-3"><Legend info={info} display={display} fields={tutorial.results.fields} /></div>}
+      {mode === 'results' && <div className="absolute left-3 top-[60px] @2xl:top-3"><Legend info={info} display={display} fields={tutorial.results.fields} /></div>}
 
       {mode === 'results' && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center pl-4 pr-[130px]">
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center pl-3 pr-[72px] @2xl:pl-4 @2xl:pr-[130px]">
           <div className="pointer-events-auto min-w-0"><TimeTransport info={info} steady={tutorial.run.steady} /></div>
         </div>
       )}
@@ -154,7 +165,7 @@ export function ViewportArea({ hidden }: { hidden: boolean }) {
           {meshItem ? 'reference mesh' : 'drag: rotate  ·  shift + drag: pan  ·  scroll: zoom'}
         </p>
       )}
-      {info.loading && !info.error && <p className="t-mono pointer-events-none absolute left-4 top-[84px] flex items-center gap-2 text-[11px] text-ink-3"><Spinner size={11} /> loading</p>}
+      {info.loading && !info.error && <p className="t-mono pointer-events-none absolute left-4 top-[136px] flex @2xl:top-[84px] items-center gap-2 text-[11px] text-ink-3"><Spinner size={11} /> loading</p>}
     </div>
   )
 }

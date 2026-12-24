@@ -3,7 +3,7 @@
   "order": 6,
   "title": "Heated cavity",
   "subtitle": "Natural convection between a hot and a cold wall",
-  "summary": "Air in a closed box is heated on one side and cooled on the other. Buoyancy alone sets it circulating. Your first case with an energy equation: thermophysical properties, gravity, the Boussinesq approximation and the Rayleigh number.",
+  "summary": "Air circulates between a hot wall and a cold wall, driven by buoyancy alone.",
   "difficulty": "Advanced",
   "analysisType": "Convective heat transfer",
   "solver": "fluid",
@@ -268,7 +268,7 @@
           "id": "gravityItem",
           "label": "Gravity",
           "icon": "model",
-          "description": "Without gravity, warm and cold air would not move: buoyancy is the only driving force here.",
+          "description": "Buoyancy is the only driving force here.",
           "files": [
             "constant/g"
           ],
@@ -294,7 +294,7 @@
           "id": "fluid",
           "label": "Air",
           "icon": "fluid",
-          "description": "Thermophysical model: constant transport properties, constant heat capacity and a Boussinesq equation of state.",
+          "description": "Constant transport properties and heat capacity, with a Boussinesq equation of state.",
           "files": [
             "constant/physicalProperties"
           ],
@@ -356,7 +356,6 @@
           "patches": [
             "hotWall"
           ],
-          "description": "Fixed temperature, no-slip.",
           "files": [
             "0/T",
             "0/U",
@@ -383,7 +382,6 @@
           "patches": [
             "coldWall"
           ],
-          "description": "Fixed temperature, no-slip.",
           "files": [
             "0/T",
             "0/U",
@@ -413,7 +411,7 @@
           "patches": [
             "adiabaticWalls"
           ],
-          "description": "No heat crosses the top and bottom walls: zero temperature gradient.",
+          "description": "Zero temperature gradient, so no heat crosses.",
           "files": [
             "0/T",
             "0/U",
@@ -437,7 +435,6 @@
           "patches": [
             "frontAndBack"
           ],
-          "description": "Empty patches make the case two-dimensional.",
           "rows": [
             {
               "label": "Type",
@@ -454,7 +451,7 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "The fluid solver module solves momentum, energy and pressure (p_rgh = p − ρ g h) with PIMPLE.",
+          "description": "Momentum, energy and pressure (p_rgh = p − ρ g h) are solved with PIMPLE.",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"
@@ -509,7 +506,6 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "A uniform block-structured mesh from blockMesh.",
           "files": [
             "system/blockMeshDict"
           ],

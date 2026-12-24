@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Box, FileCode, Play, Trash2, X } from 'lucide-react'
 import { isActive, type RunView } from '@c/api'
 import { useWorkbench, type Selection } from '@c/store'
@@ -66,13 +66,17 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
   const warnings = workspace.issues.filter((issue) => issue.level === 'warning')
   const errors = workspace.issues.filter((issue) => issue.level === 'error')
 
+  // The newest run is last, so keep it in view when the list outgrows its space.
+  const runsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { runsRef.current?.scrollTo({ top: runsRef.current.scrollHeight }) }, [workspace.runs.length])
+
   const openRun = (run: RunView) => {
     const view: Selection = { kind: 'run', runId: run.id, view: run.status === 'succeeded' ? 'fields' : 'log' }
     select(selection.kind === 'run' && selection.runId === run.id ? selection : view)
   }
 
   return (
-    <nav className="flex h-full w-[272px] shrink-0 flex-col border-r" aria-label="Case">
+    <nav className="flex h-full w-[232px] shrink-0 flex-col border-r lg:w-[272px]" aria-label="Case">
       <div className="min-h-0 flex-1 overflow-y-auto pt-2">
         <Group label="Geometry">
           <Row icon={<Box size={15} strokeWidth={1.75} />} label={tutorial.geometry.name} selected={selection.kind === 'geometry'} onClick={() => select({ kind: 'geometry' })} />
@@ -107,7 +111,10 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
             selected={selection.kind === 'files'} onClick={() => select({ kind: 'files' })} trailing={workspace.overrides.length > 0 && <Changed />}
           />
         </Group>
+      </div>
 
+      {/* Outside the setup scroller: on a laptop the runs would otherwise start below the fold. */}
+      <div ref={runsRef} className="max-h-[34%] shrink-0 overflow-y-auto border-t pt-1">
         <Group label="Runs" action={<span className="font-mono text-[11px] text-ink-4">{workspace.limits.runsUsed}/{workspace.limits.maxRuns}</span>}>
           {workspace.runs.map((run) => {
             const selected = selection.kind === 'run' && selection.runId === run.id
@@ -163,7 +170,7 @@ export function Sidebar({ onRun, runState }: { onRun: () => void; runState: { ki
           {runState.kind === 'busy' ? 'Running' : modifications > 0 ? `Run with ${modifications} ${modifications === 1 ? 'change' : 'changes'}` : 'Run simulation'}
           <Play size={14} />
         </Button>
-        {runState.kind !== 'run' && <p className="text-[12px] leading-snug text-ink-3">{runState.kind === 'view' ? (rustOption ? 'Results for these settings on this engine already exist. Change a setting or switch the engine to run again.' : 'Change a setting to start a new run. Results for the current settings already exist.') : runState.reason}</p>}
+        {runState.reason && <p className="text-[12px] leading-snug text-ink-3">{runState.reason}</p>}
       </div>
     </nav>
   )

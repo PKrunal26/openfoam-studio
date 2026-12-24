@@ -3,7 +3,7 @@
   "order": 2,
   "title": "Backward-facing step",
   "subtitle": "Steady turbulent flow separating behind a step",
-  "summary": "Air flows over a sudden expansion, separates at the step corner and reattaches downstream. A steady RANS case in the style of the classic pitzDaily tutorial: turbulence models, wall functions, SIMPLE iterations and convergence monitoring.",
+  "summary": "Turbulent air separates at a step and reattaches downstream. Steady RANS, modelled on the pitzDaily tutorial.",
   "difficulty": "Intermediate",
   "analysisType": "Incompressible",
   "solver": "incompressibleFluid",
@@ -101,8 +101,7 @@
           "value": "kOmegaSST",
           "label": "k-omega SST"
         }
-      ],
-      "help": "All models here use wall functions at the walls."
+      ]
     },
     {
       "id": "convection",
@@ -131,7 +130,7 @@
       "type": "number",
       "default": 0.9,
       "min": 0.2,
-      "max": 0.98,
+      "max": 0.95,
       "help": "Under-relaxation of the momentum and turbulence equations. Lower is more stable but slower."
     },
     {
@@ -286,7 +285,6 @@
           "id": "fluid",
           "label": "Air",
           "icon": "fluid",
-          "description": "Newtonian fluid with constant kinematic viscosity.",
           "files": [
             "constant/physicalProperties"
           ],
@@ -347,7 +345,7 @@
           "patches": [
             "inlet"
           ],
-          "description": "Uniform velocity with turbulence quantities estimated from an intensity and a mixing length.",
+          "description": "Turbulence quantities are estimated from an intensity and a mixing length.",
           "files": [
             "0/U",
             "0/k",
@@ -381,7 +379,6 @@
           "patches": [
             "outlet"
           ],
-          "description": "Fixed static pressure; every other quantity leaves with zero gradient.",
           "files": [
             "0/U",
             "0/p"
@@ -405,7 +402,7 @@
             "upperWall",
             "lowerWall"
           ],
-          "description": "No-slip walls. Wall functions bridge the near-wall layer so the mesh does not have to resolve it.",
+          "description": "Wall functions bridge the near-wall layer so the mesh does not have to resolve it.",
           "files": [
             "0/U",
             "0/k",
@@ -439,7 +436,6 @@
           "patches": [
             "frontAndBack"
           ],
-          "description": "Empty patches make the case two-dimensional.",
           "rows": [
             {
               "label": "Type",
@@ -456,7 +452,6 @@
           "id": "numerics",
           "label": "Numerics",
           "icon": "numerics",
-          "description": "Steady-state SIMPLE(C) pressure-velocity coupling with under-relaxation.",
           "files": [
             "system/fvSchemes",
             "system/fvSolution"
@@ -509,7 +504,6 @@
           "id": "mesh",
           "label": "Mesh",
           "icon": "mesh",
-          "description": "Three hexahedral blocks from blockMesh: the inlet channel and two blocks behind the step.",
           "files": [
             "system/blockMeshDict"
           ],

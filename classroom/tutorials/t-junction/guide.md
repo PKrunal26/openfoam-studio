@@ -28,14 +28,12 @@ The outlet is held at zero pressure. The pressure the solver computes at each in
 2. **Boundary conditions → Velocity inlet 1 / 2**: note the direction of each inlet velocity in `0/U`. The branch flows in −y.
 3. **Mesh**: four blocks of cubic cells. Open **Case files → system/blockMeshDict** and find the `defaultPatch` entry: every face you do not name becomes a wall.
 
-> Rotate the model with the left mouse button, pan with Shift, zoom with the wheel. The **XY** button gives the side view.
-
 ## Read the results
 
 Open **Run 1** from the Runs list (the **Fields** tab). The view shows a **cutting plane** through the middle of the duct, with the walls drawn transparent.
 
 - The branch flow is pushed against the downstream wall of the junction and accelerates. Just after the corner there is a slow **separation zone** on the upper wall.
-- Change the cutting plane **Normal** to **X** and move the **Position** slider to slide a cross-section along the main duct. Downstream of the junction the fastest flow sits low in the duct.
+- Under **Cutting plane**, choose **X** and drag the slider to move a cross-section along the main duct. Downstream of the junction the fastest flow sits low in the duct.
 - Switch to **pressure**. The stagnation point where the branch flow meets the main stream shows as a high-pressure spot on the floor.
 
 Open the **Convergence** tab and scroll to **Inlet pressures**. Both inlets need about 8.7 m²/s², roughly 10 Pa, to drive this flow.
@@ -66,11 +64,5 @@ Run the reference settings on the **Coarse** and **Fine** meshes. Make a small t
 ## Exercise 4: your own question
 
 Pick one: a different turbulence model, the upwind scheme, or a tenfold change in viscosity. Predict what will happen to the inlet pressures *before* you run, then check.
-
-## What you have learned
-
-- A 3D case is set up exactly like a 2D one; only the mesh and the way you look at results change.
-- Cutting planes are the basic tool for looking inside a volume.
-- Engineering answers are usually single numbers, and a monitor tracks them through the run.
 
 Next: **Flow around a cylinder**, where the flow never becomes steady.

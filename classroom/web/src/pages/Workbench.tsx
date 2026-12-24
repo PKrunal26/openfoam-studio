@@ -4,6 +4,7 @@ import { isActive, type RunView } from '@c/api'
 import { navigate, HOME } from '@c/router'
 import { useWorkbench, type RunViewKind } from '@c/store'
 import { Button, Mark, Spinner, Tag, cn, formatDuration, formatNumber } from '@c/ui/primitives'
+import { useMediaQuery } from '@c/ui/useMediaQuery'
 import { ComputeStatus, UserMenu } from './Dashboard'
 import { CaseFilesView } from '@c/workbench/CaseFilesView'
 import { ConvergenceView } from '@c/workbench/ConvergenceView'
@@ -26,8 +27,8 @@ function useRunState() {
   if (starting) return { kind: 'busy' as const, reason: 'Starting the run.' }
   if (active) return { kind: 'busy' as const, reason: `${active.label} is ${active.status === 'queued' ? 'queued' : 'running'}. One run at a time.` }
   if (blocking) return { kind: 'disabled' as const, reason: 'Fix the problem above to run.' }
-  if (match && !['cancelled', 'error', 'interrupted', 'missing'].includes(match.status)) return { kind: 'view' as const, reason: '' }
-  return { kind: 'run' as const, reason: 'Solve the case with your current settings' }
+  if (match && !['cancelled', 'error', 'interrupted', 'missing'].includes(match.status)) return { kind: 'view' as const, reason: 'Already solved. Change a setting to run again.' }
+  return { kind: 'run' as const, reason: '' }
 }
 
 const TABS: { view: RunViewKind; label: string }[] = [
@@ -76,7 +77,20 @@ function RunHeader({ run, view }: { run: RunView; view: RunViewKind }) {
   )
 }
 
+/** The setup tree, settings and 3D view cannot share a phone screen. */
 export function Workbench({ tutorialId }: { tutorialId: string }) {
+  const fits = useMediaQuery('(min-width: 768px)')
+  if (fits) return <LessonWorkbench tutorialId={tutorialId} />
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+      <p className="t-title text-[20px]">Open this lesson on a laptop</p>
+      <p className="max-w-[300px] text-ink-3">It needs a wider screen than a phone.</p>
+      <Button className="mt-2" onClick={() => navigate(HOME)}><ArrowLeft size={15} /> All tutorials</Button>
+    </div>
+  )
+}
+
+function LessonWorkbench({ tutorialId }: { tutorialId: string }) {
   const { tutorial, workspace, loading, loadError, selection, guideOpen } = useWorkbench()
   const load = useWorkbench((state) => state.load)
   const poll = useWorkbench((state) => state.poll)
@@ -135,35 +149,37 @@ export function Workbench({ tutorialId }: { tutorialId: string }) {
         <UserMenu />
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <Sidebar runState={runState} onRun={() => { if (runState.kind === 'run') void startRun() }} />
 
-        {selection.kind === 'geometry' && <GeometryInspector />}
-        {selection.kind === 'item' && <SetupInspector itemId={selection.itemId} />}
-        {fieldsView && run && <ResultsInspector runLabel={run.isReference ? 'Run 1 · Reference' : run.label} />}
+        <div className={cn('cls-stage flex min-w-0 flex-1', guideOpen && 'cls-stage-guide')}>
+          {selection.kind === 'geometry' && <GeometryInspector />}
+          {selection.kind === 'item' && <SetupInspector itemId={selection.itemId} />}
+          {fieldsView && run && <ResultsInspector runLabel={run.isReference ? 'Run 1 · Reference' : run.label} />}
 
-        <main className="flex min-w-0 flex-1 flex-col">
-          {run && selection.kind === 'run' && <RunHeader run={run} view={selection.view} />}
-          <div className="relative min-h-0 flex-1">
-            <ViewportArea hidden={!viewportVisible} />
-            {!viewportVisible && (
-              <div className="absolute inset-0 bg-paper">
-                {selection.kind === 'files' && <CaseFilesView initialPath={selection.path} />}
-                {run && selection.kind === 'run' && selection.view === 'convergence' && <ConvergenceView run={run} />}
-                {run && selection.kind === 'run' && selection.view === 'log' && <LogView run={run} />}
-                {run && selection.kind === 'run' && selection.view === 'settings' && <RunSettingsView key={run.id} run={run} />}
-                {run && selection.kind === 'run' && selection.view === 'fields' && run.status !== 'succeeded' && (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                    <p className="t-title text-[18px]">{isActive(run.status) ? 'Results appear when the run finishes' : 'This run has no results'}</p>
-                    <p className="max-w-[420px] text-[13.5px] text-ink-3">{run.reason ?? 'Follow the solver log while it runs.'}</p>
-                    <Button className="mt-3" onClick={() => select({ kind: 'run', runId: run.id, view: 'log' })}>Open solver log</Button>
-                  </div>
-                )}
-                {selection.kind === 'run' && !run && <div className="flex h-full items-center justify-center text-ink-3">This run no longer exists.</div>}
-              </div>
-            )}
-          </div>
-        </main>
+          <main className="flex min-w-0 flex-1 flex-col">
+            {run && selection.kind === 'run' && <RunHeader run={run} view={selection.view} />}
+            <div className="relative min-h-0 flex-1">
+              <ViewportArea hidden={!viewportVisible} />
+              {!viewportVisible && (
+                <div className="absolute inset-0 bg-paper">
+                  {selection.kind === 'files' && <CaseFilesView initialPath={selection.path} />}
+                  {run && selection.kind === 'run' && selection.view === 'convergence' && <ConvergenceView run={run} />}
+                  {run && selection.kind === 'run' && selection.view === 'log' && <LogView run={run} />}
+                  {run && selection.kind === 'run' && selection.view === 'settings' && <RunSettingsView key={run.id} run={run} />}
+                  {run && selection.kind === 'run' && selection.view === 'fields' && run.status !== 'succeeded' && (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+                      <p className="t-title text-[18px]">{isActive(run.status) ? 'Results appear when the run finishes' : 'This run has no results'}</p>
+                      <p className="max-w-[420px] text-[13.5px] text-ink-3">{run.reason ?? 'Follow the solver log while it runs.'}</p>
+                      <Button className="mt-3" onClick={() => select({ kind: 'run', runId: run.id, view: 'log' })}>Open solver log</Button>
+                    </div>
+                  )}
+                  {selection.kind === 'run' && !run && <div className="flex h-full items-center justify-center text-ink-3">This run no longer exists.</div>}
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
 
         {guideOpen && <GuidePanel />}
       </div>

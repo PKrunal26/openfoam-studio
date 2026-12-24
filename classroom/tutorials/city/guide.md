@@ -24,14 +24,12 @@ The sides and the top are **symmetry** planes. Air slides along them but never c
 2. **Geometry**: the buildings arrive as a triangulated surface, `constant/geometry/buildings.obj`. `surfaceFeatures` finds its roof lines and corners first, so the mesher can snap cells onto them instead of rounding them off.
 3. **Boundary conditions**: five patches. The buildings patch does not exist until the mesher cuts it — blockMesh only makes the box.
 
-> Rotate with the left mouse button, pan with Shift, zoom with the wheel.
-
 ## Read the results
 
-Open the run from the Runs list. The view starts on a horizontal **cutting plane** 10 m above the ground, with the site drawn as a transparent shell.
+Open **Run 1** from the Runs list. The view starts on a horizontal **cutting plane** 10 m above the ground, with the site drawn as a transparent shell.
 
 - Where two buildings face each other the plane shows a bright band: the wind accelerates through the gap. This is the effect pedestrian studies are usually looking for.
-- Slide the cutting plane up with **Position**. By roof height the gaps have gone and the flow is much more even.
+- Drag the **Cutting plane** slider to raise it. By roof height the gaps have gone and the flow is much more even.
 - Turn on **Iso-surfaces** and set **Levels** to about 6. Each surface joins every point moving at one speed, so the quiet wake behind each block shows as a closed pocket.
 - Set **Velocity overlay** to **Streamlines** and turn on **Draw as tubes**. The tubes are seeded in a line across the inlet at 12 m, and they bend around the blocks rather than through them.
 - Switch the field to **pressure**. The windward faces are high, the leeward faces low; the difference across a building is the wind load on it.

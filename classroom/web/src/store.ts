@@ -247,7 +247,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       const run = workspace.runs.find((candidate) => candidate.id === runId)
       set({ workspace, starting: false })
       if (run?.status === 'succeeded') {
-        useToasts.getState().push('success', `${run.label}: results were already available for these settings: no compute needed.`)
+        useToasts.getState().push('success', `${run.label} was already solved.`)
         get().select({ kind: 'run', runId, view: 'fields' })
       } else {
         if (run?.status === 'failed') useToasts.getState().push('error', `${run.label}: these exact settings were already solved and failed. ${run.reason ?? ''}`)
@@ -294,7 +294,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
       const { selection } = get()
       const watching = selection.kind === 'run' && selection.runId === run.id
       if (run.status === 'succeeded') {
-        useToasts.getState().push('success', `${run.label} finished. Results are ready.`)
+        useToasts.getState().push('success', `${run.label} finished`)
         if (watching && selection.view === 'log') get().select({ kind: 'run', runId: run.id, view: 'fields' })
       } else if (run.status === 'failed') {
         useToasts.getState().push('error', `${run.label} failed: ${run.reason ?? 'see the solver log'}`)
