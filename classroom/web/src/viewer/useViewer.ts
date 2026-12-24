@@ -26,6 +26,7 @@ import { buildGrid, type GridFields, type WasmGrid } from '@/lib/wasm/geometry'
 import { contourValues, isoLines, isoSurfaces, tubes } from '@/lib/wasm/filters'
 import { api, fetchVtkText, type TutorialDef } from '@c/api'
 import type { DisplayState } from '@c/store'
+import { unusedItems } from './sceneItems'
 import { standardView, viewFacing, type Vec3, type ViewPreset } from './views'
 
 
@@ -357,9 +358,7 @@ export function useViewer(
       itemsRef.current.set(id, source)
     }
     const keepOnly = (ids: Set<string>) => {
-      for (const id of [...itemsRef.current.keys()]) {
-        if (!ids.has(id)) { engine.removeItem(id); itemsRef.current.delete(id) }
-      }
+      for (const id of unusedItems(engine.itemIds(), ids)) { engine.removeItem(id); itemsRef.current.delete(id) }
     }
     const camera = (key: string, view: { dir: Vec3; up: Vec3 }) => {
       if (cameraKeyRef.current === key) { engine.resetClippingRange(); engine.render(); return }
@@ -724,7 +723,7 @@ export function useViewer(
     setInfo((current) => ({ ...current, loading: true, error: null }))
     apply().catch((error: unknown) => {
       if (stale()) return
-      for (const id of [...itemsRef.current.keys()]) engine.removeItem(id)
+      for (const id of engine.itemIds()) engine.removeItem(id)
       itemsRef.current.clear()
       engine.render()
       setInfo({ ...EMPTY_INFO, error: error instanceof Error ? error.message : 'Could not load the results.' })

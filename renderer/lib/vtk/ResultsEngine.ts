@@ -198,6 +198,11 @@ export class ResultsEngine {
     return this.items.has(id)
   }
 
+  /** The ids of everything on screen, as a copy that is safe to remove from. */
+  itemIds(): string[] {
+    return [...this.items.keys()]
+  }
+
   /** Creates the item on first call; replaces its geometry afterwards. */
   setItemGeometry(id: string, geometry: ItemGeometry): void {
     if (!this.grw) return

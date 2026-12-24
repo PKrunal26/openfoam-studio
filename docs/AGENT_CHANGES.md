@@ -796,3 +796,9 @@ Use one entry per work session.
 - The product name students see is now Flow: classroom header, tab titles, engine switch ("Flow engine"), engine messages and run log lines, the landing page, the night page and the demo's class name. `deploy.sh` passes `ClassName` (`OFS_DEMO_NAME`, default "Flow demo"), because a stack update otherwise keeps the old one.
 - Unchanged: domain, repository names, `OFS_*` settings, engine ids and stored data. "OpenFOAM 13" still names OpenFOAM itself. The tutorials screenshot on the landing page still shows the old name until it is retaken. The night page needs its own `wrangler deploy`.
 - Verification: unit suite 412/412; `typecheck:classroom` clean; the T-junction, dam break and city pages, opened on a cloud copy in jsdom, show the new name and nowhere the old one. Nothing deployed.
+
+## 2026-12-24: Classroom iso-surfaces and contour lines go away when switched off
+
+- `classroom/web/src/viewer/useViewer.ts`, `sceneItems.ts` (new), `renderer/lib/vtk/ResultsEngine.ts`: contours and iso-surfaces are added to the 3D view when their filter returns, and were never written into the hook's own list of drawn items, so switching them off left them on screen until a reload. The clean-up now asks the renderer which items it holds (`itemIds()`). Particles stay with their animation loop.
+- New test: `tests/unit/classroom/sceneItems.test.ts`.
+- Verification: unit suite 415/415; `typecheck:classroom` and `typecheck:renderer` clean; in a real browser on a local copy, contours (cavity) and iso-surfaces (pipe junction, city) turn on and off, and particles still draw and clear.
